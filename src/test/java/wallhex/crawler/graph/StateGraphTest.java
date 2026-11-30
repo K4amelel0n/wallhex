@@ -187,91 +187,232 @@ class StateGraphTest {
   @Nested
   class ReplayPlan {
 
+    private static final String HOME = "https://example.com/home";
+    private static final String SHOP = "https://example.com/shop";
+
+    private final StateFingerprint s1 = state(HOME, "#s1");
+    private final StateFingerprint s2 = state(HOME, "#s2");
+    private final StateFingerprint s3 = state(HOME, "#s3");
+    private final StateFingerprint s4 = state(HOME, "#s4");
+
     private List<String> selectorsOf(StateFingerprint target) {
       return graph.replayPlan(target).actions().stream().map(ElementTarget::selector).toList();
     }
 
-    @Test
-    void shouldReturnRootUrlAndNoActionsForRoot() {
-      var plan = graph.replayPlan(ROOT);
+    @Nested
+    class FromRoot {
 
-      assertEquals(ROOT.url(), plan.startUrl());
-      assertTrue(plan.actions().isEmpty());
+      @Test
+      void shouldReturnRootUrlAndNoActionsForRoot() {
+        var plan = graph.replayPlan(ROOT);
+
+        assertEquals(ROOT.url(), plan.startUrl());
+        assertTrue(plan.actions().isEmpty());
+      }
+
+      @Test
+      void shouldTreatEqualCopyOfRootAsRoot() {
+        var rootCopy = state("https://example.com/home", "#menu");
+
+        assertTrue(graph.replayPlan(rootCopy).actions().isEmpty());
+      }
+
+      @Test
+      void shouldStartFromRootUrlWhenNoUrlChanged() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+
+        assertEquals(ROOT.url(), graph.replayPlan(s1).startUrl());
+      }
+
+      @Test
+      void shouldReturnSingleActionForDirectChild() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+
+        assertEquals(List.of("#a"), selectorsOf(s1));
+      }
+
+      @Test
+      void shouldReturnActionsInOrderFromRoot() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+        graph.registerTransition(s1, click("#b"), s2);
+
+        assertEquals(List.of("#a", "#b"), selectorsOf(s2));
+      }
+
+      @Test
+      void shouldChooseShortestOfTwoPaths() {
+        graph.registerTransition(ROOT, click("#long1"), s1);
+        graph.registerTransition(s1, click("#long2"), s2);
+        graph.registerTransition(s2, click("#long3"), s4);
+        graph.registerTransition(ROOT, click("#short1"), s3);
+        graph.registerTransition(s3, click("#short2"), s4);
+
+        assertEquals(List.of("#short1", "#short2"), selectorsOf(s4));
+      }
+
+      @Test
+      void shouldKeepFirstOfParallelTransitionsAndIgnoreCycleToRoot() {
+        graph.registerTransition(ROOT, click("#x"), s1);
+        graph.registerTransition(ROOT, click("#w"), s1);
+        graph.registerTransition(s1, click("#y"), ROOT);
+        graph.registerTransition(s1, click("#z"), s2);
+
+        assertEquals(List.of("#x", "#z"), selectorsOf(s2));
+      }
+
+      @Test
+      void shouldNotLoopOnCycleBetweenNonRootStates() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+        graph.registerTransition(s1, click("#b"), s2);
+        graph.registerTransition(s2, click("#back"), s1);
+        graph.registerTransition(s1, click("#refresh"), s1);
+        graph.registerTransition(s2, click("#c"), s3);
+
+        assertEquals(List.of("#a", "#b", "#c"), selectorsOf(s3));
+      }
+
+      @Test
+      void shouldFindStateGivenAsEqualCopy() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+        var s1Copy = state(HOME, "#s1");
+
+        assertEquals(List.of("#a"), selectorsOf(s1Copy));
+      }
+
+      @Test
+      void shouldRejectUnknownState() {
+        assertThrows(IllegalArgumentException.class, () -> graph.replayPlan(s1));
+      }
+
+      @Test
+      void shouldIgnoreMarkOnRoot() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+        graph.markNotUrlAddressable(ROOT);
+
+        var plan = graph.replayPlan(s1);
+
+        assertEquals(ROOT.url(), plan.startUrl());
+        assertEquals(List.of("#a"), selectorsOf(s1));
+      }
     }
 
-    @Test
-    void shouldTreatEqualCopyOfRootAsRoot() {
-      var rootCopy = state("https://example.com/home", "#menu");
+    @Nested
+    class FromUrlAddressableState {
 
-      assertTrue(graph.replayPlan(rootCopy).actions().isEmpty());
+      @Test
+      void shouldStartFromTargetUrlWhenUrlChangedOnArrival() {
+        graph.registerTransition(ROOT, click("#products"), PRODUCTS);
+
+        var plan = graph.replayPlan(PRODUCTS);
+
+        assertEquals(PRODUCTS.url(), plan.startUrl());
+        assertTrue(plan.actions().isEmpty());
+      }
+
+      @Test
+      void shouldStartFromNearestUrlAddressableAncestor() {
+        var shopList = state(SHOP, "#list");
+        var shopItem = state(SHOP, "#item");
+        graph.registerTransition(ROOT, click("#menu"), s1);
+        graph.registerTransition(s1, click("#shop"), shopList);
+        graph.registerTransition(shopList, click("#open"), shopItem);
+
+        var plan = graph.replayPlan(shopItem);
+
+        assertEquals(SHOP, plan.startUrl());
+        assertEquals(List.of("#open"), selectorsOf(shopItem));
+      }
+
+      @Test
+      void shouldStartFromCandidateOffTheShortestPathFromRoot() {
+        var shopP = state(SHOP, "#p");
+        var shopQ = state(SHOP, "#q");
+        var shopZ = state(SHOP, "#z");
+        var shopT = state(SHOP, "#t");
+        graph.registerTransition(ROOT, click("#toP"), shopP);
+        graph.registerTransition(shopP, click("#toQ"), shopQ);
+        graph.registerTransition(shopQ, click("#toT"), shopT);
+        graph.registerTransition(ROOT, click("#toM"), s1);
+        graph.registerTransition(s1, click("#toN"), s2);
+        graph.registerTransition(s2, click("#toZ"), shopZ);
+        graph.registerTransition(shopZ, click("#zToT"), shopT);
+
+        var plan = graph.replayPlan(shopT);
+
+        assertEquals(SHOP, plan.startUrl());
+        assertEquals(List.of("#zToT"), selectorsOf(shopT));
+      }
+
+      @Test
+      void shouldPreferRootWhenRootAndCandidateTie() {
+        var away = state("https://example.com/away", "#away");
+        var homeAgain = state(HOME, "#again");
+        var target = state(HOME, "#target");
+        graph.registerTransition(ROOT, click("#toAway"), away);
+        graph.registerTransition(away, click("#toHome"), homeAgain);
+        graph.registerTransition(homeAgain, click("#viaCandidate"), target);
+        graph.registerTransition(ROOT, click("#direct"), target);
+
+        assertEquals(List.of("#direct"), selectorsOf(target));
+      }
+
+      @Test
+      void shouldBreakTieBetweenCandidatesByRegistrationOrder() {
+        var first = state(SHOP, "#first");
+        var second = state(SHOP, "#second");
+        var target = state(SHOP, "#target");
+        graph.registerTransition(ROOT, click("#toFirst"), first);
+        graph.registerTransition(ROOT, click("#toSecond"), second);
+        graph.registerTransition(first, click("#viaFirst"), target);
+        graph.registerTransition(second, click("#viaSecond"), target);
+
+        assertEquals(List.of("#viaFirst"), selectorsOf(target));
+      }
     }
 
-    @Test
-    void shouldStartFromRootUrl() {
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
+    @Nested
+    class WithStatesMarkedNotUrlAddressable {
 
-      assertEquals(ROOT.url(), graph.replayPlan(PRODUCTS).startUrl());
-    }
+      private final StateFingerprint pageA = state("https://example.com/a", "#a");
+      private final StateFingerprint pageB = state("https://example.com/a", "#b");
 
-    @Test
-    void shouldReturnSingleActionForDirectChild() {
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
+      @BeforeEach
+      void registerPath() {
+        graph.registerTransition(ROOT, click("#toA"), pageA);
+        graph.registerTransition(pageA, click("#toB"), pageB);
+      }
 
-      assertEquals(List.of("#products"), selectorsOf(PRODUCTS));
-    }
+      @Test
+      void shouldStartFromCandidateWhenNotMarked() {
+        var plan = graph.replayPlan(pageB);
 
-    @Test
-    void shouldReturnActionsInOrderFromRoot() {
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
-      graph.registerTransition(PRODUCTS, click("#item"), PRODUCT);
+        assertEquals(pageA.url(), plan.startUrl());
+        assertEquals(List.of("#toB"), selectorsOf(pageB));
+      }
 
-      assertEquals(List.of("#products", "#item"), selectorsOf(PRODUCT));
-    }
+      @Test
+      void shouldNotStartFromMarkedState() {
+        graph.markNotUrlAddressable(pageA);
 
-    @Test
-    void shouldChooseShortestOfTwoPaths() {
-      var cart = state("https://example.com/cart", "#pay");
-      graph.registerTransition(ROOT, click("#menu"), MENU_OPEN);
-      graph.registerTransition(MENU_OPEN, click("#cart"), cart);
-      graph.registerTransition(cart, click("#back-to-item"), PRODUCT);
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
-      graph.registerTransition(PRODUCTS, click("#item"), PRODUCT);
+        assertEquals(ROOT.url(), graph.replayPlan(pageB).startUrl());
+      }
 
-      assertEquals(List.of("#products", "#item"), selectorsOf(PRODUCT));
-    }
+      @Test
+      void shouldStillWalkThroughMarkedState() {
+        graph.markNotUrlAddressable(pageA);
 
-    @Test
-    void shouldKeepFirstOfParallelTransitionsAndIgnoreCycleToRoot() {
-      graph.registerTransition(ROOT, click("#x"), PRODUCTS);
-      graph.registerTransition(ROOT, click("#w"), PRODUCTS);
-      graph.registerTransition(PRODUCTS, click("#y"), ROOT);
-      graph.registerTransition(PRODUCTS, click("#z"), PRODUCT);
+        assertEquals(List.of("#toA", "#toB"), selectorsOf(pageB));
+      }
 
-      assertEquals(List.of("#x", "#z"), selectorsOf(PRODUCT));
-    }
+      @Test
+      void shouldReplayMarkedTargetFromRoot() {
+        graph.markNotUrlAddressable(pageA);
 
-    @Test
-    void shouldNotLoopOnCycleBetweenNonRootStates() {
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
-      graph.registerTransition(PRODUCTS, click("#menu"), MENU_OPEN);
-      graph.registerTransition(MENU_OPEN, click("#back"), PRODUCTS);
-      graph.registerTransition(PRODUCTS, click("#refresh"), PRODUCTS);
-      graph.registerTransition(MENU_OPEN, click("#item"), PRODUCT);
+        var plan = graph.replayPlan(pageA);
 
-      assertEquals(List.of("#products", "#menu", "#item"), selectorsOf(PRODUCT));
-    }
-
-    @Test
-    void shouldFindStateGivenAsEqualCopy() {
-      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
-      var productsCopy = state("https://example.com/products", "#item");
-
-      assertEquals(List.of("#products"), selectorsOf(productsCopy));
-    }
-
-    @Test
-    void shouldRejectUnknownState() {
-      assertThrows(IllegalArgumentException.class, () -> graph.replayPlan(PRODUCT));
+        assertEquals(ROOT.url(), plan.startUrl());
+        assertEquals(List.of("#toA"), selectorsOf(pageA));
+      }
     }
   }
 

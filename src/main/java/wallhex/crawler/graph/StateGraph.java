@@ -61,19 +61,29 @@ public class StateGraph {
       throw new IllegalArgumentException("Unknown state: " + targetState);
     }
 
-    if (targetState.equals(root)) return new ReplayPlan(root.url(), new ArrayList<>());
+    Set<StateFingerprint> sources = new LinkedHashSet<>();
+    sources.add(root);
+
+    outgoing.values().stream()
+        .flatMap(set -> set.stream())
+        .filter(StateTransition::changedUrl)
+        .map(transition -> transition.to())
+        .filter(fingerprint -> !notUrlAddressable.contains(fingerprint))
+        .forEach(sources::add);
+
+    if (sources.contains(targetState)) return new ReplayPlan(targetState.url(), new ArrayList<>());
 
     Queue<StateTransition> queue = new ArrayDeque<>();
     Map<StateFingerprint, StateTransition> reachedBy = new HashMap<>();
 
-    queue.addAll(outgoing.get(root));
+    sources.stream().forEach(source -> queue.addAll(outgoing.get(source)));
 
     while (!queue.isEmpty()) {
 
       StateTransition transition = queue.poll();
       StateFingerprint transitionTarget = transition.to();
 
-      if (transitionTarget.equals(root) || reachedBy.containsKey(transitionTarget)) continue;
+      if (sources.contains(transitionTarget) || reachedBy.containsKey(transitionTarget)) continue;
 
       reachedBy.put(transitionTarget, transition);
 
@@ -83,19 +93,20 @@ public class StateGraph {
     }
 
     if (!reachedBy.containsKey(targetState)) {
-      throw new IllegalStateException("State is not reachable from the root: " + targetState);
+      throw new IllegalStateException(
+          "State is not reachable from the any start state: " + targetState);
     }
 
     List<ElementTarget> actions = new ArrayList<>();
 
     StateFingerprint current = targetState;
 
-    while (!current.equals(root)) {
+    while (!sources.contains(current)) {
       StateTransition transition = reachedBy.get(current);
       actions.add(transition.action());
       current = transition.from();
     }
 
-    return new ReplayPlan(root.url(), actions.reversed());
+    return new ReplayPlan(current.url(), actions.reversed());
   }
 }
