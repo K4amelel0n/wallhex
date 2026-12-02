@@ -1,0 +1,142 @@
+package wallhex.crawler.policy;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import wallhex.crawler.graph.StateFingerprint;
+import wallhex.crawler.model.CrawlTask;
+import wallhex.crawler.model.CrawlingConfig;
+import wallhex.crawler.model.ElementTarget;
+
+class CrawlingPolicyTest {
+
+  private static final int MAX_DEPTH = 3;
+  private static final int MAX_STATES = 10;
+  private static final int MAX_ACTIONS = 20;
+  private static final StateFingerprint HOME =
+      new StateFingerprint("https://example.com/home", Set.of("#menu"));
+
+  private CrawlingPolicy policy;
+
+  private static CrawlTask task(String expectedText, int depth) {
+    return new CrawlTask(HOME, new ElementTarget("#a", "a", expectedText), depth);
+  }
+
+  @BeforeEach
+  void setUp() {
+    policy =
+        new CrawlingPolicy(
+            new CrawlingConfig(
+                MAX_DEPTH,
+                MAX_STATES,
+                MAX_ACTIONS,
+                Set.of("example.com"),
+                List.of("logout", "delete", "usuń")));
+  }
+
+  @Nested
+  class CanSchedule {
+
+    @Test
+    void shouldAcceptOrdinaryTask() {
+      assertTrue(policy.canSchedule(task("Add to basket", 1)));
+    }
+
+    @Test
+    void shouldAcceptDepthBelowLimit() {
+      assertTrue(policy.canSchedule(task("Open", MAX_DEPTH - 1)));
+    }
+
+    @Test
+    void shouldAcceptDepthEqualToLimit() {
+      assertTrue(policy.canSchedule(task("Open", MAX_DEPTH)));
+    }
+
+    @Test
+    void shouldRejectDepthAboveLimit() {
+      assertFalse(policy.canSchedule(task("Open", MAX_DEPTH + 1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"logout", "Logout", "LOGOUT", "Delete account", "Usuń konto", "USUŃ"})
+    void shouldRejectExcludedKeywordIgnoringCase(String text) {
+      assertFalse(policy.canSchedule(task(text, 1)));
+    }
+
+    @Test
+    void shouldAcceptEmptyExpectedText() {
+      assertTrue(policy.canSchedule(task("", 1)));
+    }
+  }
+
+  @Nested
+  class IsInScope {
+
+    @Test
+    void shouldAcceptAllowedHost() {
+      assertTrue(policy.isInScope("https://example.com/products"));
+    }
+
+    @Test
+    void shouldAcceptAllowedHostOnAnotherPort() {
+      assertTrue(policy.isInScope("https://example.com:8443/products"));
+    }
+
+    @Test
+    void shouldRejectOtherHost() {
+      assertFalse(policy.isInScope("https://evil.com/products"));
+    }
+
+    @Test
+    void shouldRejectSubdomainOfAllowedHost() {
+      assertFalse(policy.isInScope("https://api.example.com/products"));
+    }
+
+    @Test
+    void shouldRejectHostThatOnlyContainsAllowedHost() {
+      assertFalse(policy.isInScope("https://example.com.evil.com/"));
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", "not a url", "example.com"})
+    void shouldRejectMalformedUrl(String url) {
+      assertFalse(policy.isInScope(url));
+    }
+  }
+
+  @Nested
+  class ShouldStop {
+
+    @Test
+    void shouldContinueBelowBothLimits() {
+      assertFalse(policy.shouldStop(MAX_STATES - 1, MAX_ACTIONS - 1));
+    }
+
+    @Test
+    void shouldStopWhenStatesReachLimit() {
+      assertTrue(policy.shouldStop(MAX_STATES, 0));
+    }
+
+    @Test
+    void shouldStopWhenStatesExceedLimit() {
+      assertTrue(policy.shouldStop(MAX_STATES + 1, 0));
+    }
+
+    @Test
+    void shouldStopWhenActionsReachLimit() {
+      assertTrue(policy.shouldStop(0, MAX_ACTIONS));
+    }
+
+    @Test
+    void shouldStopWhenActionsExceedLimit() {
+      assertTrue(policy.shouldStop(0, MAX_ACTIONS + 1));
+    }
+  }
+}
