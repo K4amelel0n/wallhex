@@ -43,6 +43,10 @@ public class TaskQueue {
     return Optional.ofNullable(statuses.get(task.key()));
   }
 
+  public int executedCount() {
+    return statuses.size() - pending.size();
+  }
+
   private void finish(CrawlTask task, TaskStatus target) {
     Optional<TaskStatus> current = statusOf(task);
     if (!current.equals(Optional.of(TaskStatus.RUNNING))) {

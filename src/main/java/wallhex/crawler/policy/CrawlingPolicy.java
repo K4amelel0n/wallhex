@@ -1,7 +1,6 @@
 package wallhex.crawler.policy;
 
 import java.net.URI;
-import java.util.Arrays;
 import java.util.Locale;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
@@ -15,15 +14,11 @@ public class CrawlingPolicy {
   }
 
   public boolean canSchedule(CrawlTask task) {
-
-    if (task.depth() > config.maxDepth()
-        || config
-            .excludedKeywords()
-            .contains(task.action().expectedText().toLowerCase(Locale.ROOT))) return false;
-
-    return !Arrays.stream(task.action().expectedText().split(" "))
-        .map(String::toLowerCase)
-        .anyMatch(config.excludedKeywords()::contains);
+    if (task.depth() > config.maxDepth()) {
+      return false;
+    }
+    String text = task.action().expectedText().toLowerCase(Locale.ROOT);
+    return config.excludedKeywords().stream().noneMatch(text::contains);
   }
 
   public boolean isInScope(String url) {

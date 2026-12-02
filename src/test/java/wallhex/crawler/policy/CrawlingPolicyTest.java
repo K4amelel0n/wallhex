@@ -38,7 +38,7 @@ class CrawlingPolicyTest {
                 MAX_STATES,
                 MAX_ACTIONS,
                 Set.of("example.com"),
-                List.of("logout", "delete", "usuń")));
+                List.of("logout", "delete", "usuń", "sign out")));
   }
 
   @Nested
@@ -65,7 +65,17 @@ class CrawlingPolicyTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"logout", "Logout", "LOGOUT", "Delete account", "Usuń konto", "USUŃ"})
+    @ValueSource(
+        strings = {
+          "logout",
+          "Logout",
+          "LOGOUT",
+          "Delete account",
+          "Usuń konto",
+          "USUŃ",
+          "Sign out",
+          "Please SIGN OUT now"
+        })
     void shouldRejectExcludedKeywordIgnoringCase(String text) {
       assertFalse(policy.canSchedule(task(text, 1)));
     }

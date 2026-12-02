@@ -252,6 +252,50 @@ class TaskQueueTest {
   }
 
   @Nested
+  class ExecutedCount {
+
+    @Test
+    void shouldBeZeroOnEmptyQueue() {
+      assertEquals(0, queue.executedCount());
+    }
+
+    @Test
+    void shouldNotCountPendingTasks() {
+      queue.enqueue(task(HOME, "#a", "a"));
+      queue.enqueue(task(HOME, "#b", "b"));
+
+      assertEquals(0, queue.executedCount());
+    }
+
+    @Test
+    void shouldCountRunningCompletedAndFailedTasks() {
+      CrawlTask a = task(HOME, "#a", "a");
+      CrawlTask b = task(HOME, "#b", "b");
+      CrawlTask c = task(HOME, "#c", "c");
+      queue.enqueue(a);
+      queue.enqueue(b);
+      queue.enqueue(c);
+      queue.enqueue(task(HOME, "#d", "d"));
+      queue.dequeue();
+      queue.dequeue();
+      queue.dequeue();
+      queue.complete(a);
+      queue.fail(b);
+
+      assertEquals(3, queue.executedCount());
+    }
+
+    @Test
+    void shouldNotCountRejectedDuplicate() {
+      queue.enqueue(task(HOME, "#a", "a"));
+      queue.enqueue(task(HOME, "#a", "a"));
+      queue.dequeue();
+
+      assertEquals(1, queue.executedCount());
+    }
+  }
+
+  @Nested
   class StatusOf {
 
     @Test

@@ -37,6 +37,31 @@ class StateGraphTest {
   }
 
   @Nested
+  class StateCount {
+
+    @Test
+    void shouldCountRootInNewGraph() {
+      assertEquals(1, graph.stateCount());
+    }
+
+    @Test
+    void shouldCountEachNewTargetOnce() {
+      graph.registerTransition(ROOT, click("#menu"), MENU_OPEN);
+      graph.registerTransition(ROOT, click("#products"), PRODUCTS);
+
+      assertEquals(3, graph.stateCount());
+    }
+
+    @Test
+    void shouldNotCountKnownTargetAgain() {
+      graph.registerTransition(ROOT, click("#menu"), MENU_OPEN);
+      graph.registerTransition(ROOT, click("#menu-again"), MENU_OPEN);
+
+      assertEquals(2, graph.stateCount());
+    }
+  }
+
+  @Nested
   class RegisterTransition {
 
     @Test
