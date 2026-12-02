@@ -1,0 +1,9 @@
+package wallhex.crawler.model;
+
+public enum ErrorKind {
+  TARGET_NOT_CLICKABLE,
+  CLICK_TIMEOUT,
+  ENTRY_NOT_ADDRESSABLE,
+  SOURCE_STATE_MISMATCH,
+  UNEXPECTED_BROWSER_ERROR
+}
