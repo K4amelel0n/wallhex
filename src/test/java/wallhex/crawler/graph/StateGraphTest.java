@@ -396,6 +396,62 @@ class StateGraphTest {
     }
 
     @Nested
+    class StartState {
+
+      @Test
+      void shouldBeRootForRoot() {
+        assertEquals(ROOT, graph.replayPlan(ROOT).startState());
+      }
+
+      @Test
+      void shouldBeRootWhenNoUrlChanged() {
+        graph.registerTransition(ROOT, click("#a"), s1);
+
+        assertEquals(ROOT, graph.replayPlan(s1).startState());
+      }
+
+      @Test
+      void shouldBeTargetItselfWhenUrlChangedOnArrival() {
+        graph.registerTransition(ROOT, click("#products"), PRODUCTS);
+
+        assertEquals(PRODUCTS, graph.replayPlan(PRODUCTS).startState());
+      }
+
+      @Test
+      void shouldBeNearestUrlAddressableAncestor() {
+        var shopList = state(SHOP, "#list");
+        var shopItem = state(SHOP, "#item");
+        graph.registerTransition(ROOT, click("#shop"), shopList);
+        graph.registerTransition(shopList, click("#open"), shopItem);
+
+        assertEquals(shopList, graph.replayPlan(shopItem).startState());
+      }
+
+      @Test
+      void shouldBeRootWhenCandidateIsMarkedNotUrlAddressable() {
+        var pageA = state("https://example.com/a", "#a");
+        var pageB = state("https://example.com/a", "#b");
+        graph.registerTransition(ROOT, click("#toA"), pageA);
+        graph.registerTransition(pageA, click("#toB"), pageB);
+        graph.markNotUrlAddressable(pageA);
+
+        assertEquals(ROOT, graph.replayPlan(pageB).startState());
+      }
+
+      @Test
+      void shouldHaveSameUrlAsStartUrl() {
+        var shopList = state(SHOP, "#list");
+        var shopItem = state(SHOP, "#item");
+        graph.registerTransition(ROOT, click("#shop"), shopList);
+        graph.registerTransition(shopList, click("#open"), shopItem);
+
+        var plan = graph.replayPlan(shopItem);
+
+        assertEquals(plan.startUrl(), plan.startState().url());
+      }
+    }
+
+    @Nested
     class WithStatesMarkedNotUrlAddressable {
 
       private final StateFingerprint pageA = state("https://example.com/a", "#a");

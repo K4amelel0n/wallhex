@@ -75,7 +75,8 @@ public class StateGraph {
         .filter(fingerprint -> !notUrlAddressable.contains(fingerprint))
         .forEach(sources::add);
 
-    if (sources.contains(targetState)) return new ReplayPlan(targetState.url(), new ArrayList<>());
+    if (sources.contains(targetState))
+      return new ReplayPlan(targetState, targetState.url(), new ArrayList<>());
 
     Queue<StateTransition> queue = new ArrayDeque<>();
     Map<StateFingerprint, StateTransition> reachedBy = new HashMap<>();
@@ -111,6 +112,6 @@ public class StateGraph {
       current = transition.from();
     }
 
-    return new ReplayPlan(current.url(), actions.reversed());
+    return new ReplayPlan(current, current.url(), actions.reversed());
   }
 }
