@@ -36,6 +36,9 @@ public record CrawlingConfig(
     if (excludedKeywords == null) {
       throw new IllegalArgumentException("excludedKeywords must not be null");
     }
+    if (excludedKeywords.stream().anyMatch(keyword -> keyword == null || keyword.isBlank())) {
+      throw new IllegalArgumentException("excludedKeywords must not contain blank entries");
+    }
     excludedKeywords =
         excludedKeywords.stream().map(keyword -> keyword.toLowerCase(Locale.ROOT)).toList();
   }

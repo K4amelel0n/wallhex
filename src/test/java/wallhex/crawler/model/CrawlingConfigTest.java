@@ -66,6 +66,15 @@ class CrawlingConfigTest {
           IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, HOSTS, null));
     }
 
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", "   "})
+    void shouldRejectBlankKeyword(String keyword) {
+      List<String> keywords = List.of("logout", keyword);
+
+      assertThrows(
+          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, HOSTS, keywords));
+    }
+
     @Test
     void shouldAcceptEmptyExcludedKeywords() {
       assertDoesNotThrow(() -> new CrawlingConfig(3, 10, 10, HOSTS, List.of()));
