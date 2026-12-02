@@ -24,6 +24,10 @@ public class StateGraph {
     outgoing.put(root, new LinkedHashSet<>());
   }
 
+  public int stateCount() {
+    return outgoing.size();
+  }
+
   public boolean registerTransition(
       StateFingerprint from, ElementTarget action, StateFingerprint to) {
     Set<StateTransition> fromTransitions = outgoing.get(from);
