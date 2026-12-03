@@ -157,6 +157,36 @@ class CrawlerWorkerTest {
   }
 
   @Nested
+  class Open {
+
+    @Test
+    void shouldReturnObservationOfRootUrl() {
+      var observation = worker.open(baseUrl());
+
+      assertEquals(baseUrl(), observation.url());
+      assertFalse(observation.interactionCandidates().isEmpty());
+    }
+
+    @Test
+    void shouldRememberOpenedPageAsCurrentState() {
+      var observation = worker.open(baseUrl());
+      var home = new StateFingerprint(observation);
+      var go =
+          observation.interactionCandidates().stream()
+              .filter(candidate -> candidate.expectedText().equals("Go"))
+              .findFirst()
+              .orElseThrow();
+      hits.clear();
+
+      var result = worker.execute(task(home, go), new ReplayPlan(home, baseUrl(), List.of()));
+
+      var success = assertInstanceOf(ExecutionResult.Success.class, result);
+      assertTrue(success.reachedWithoutReload());
+      assertFalse(hits.contains("/"));
+    }
+  }
+
+  @Nested
   class Success {
 
     @Test

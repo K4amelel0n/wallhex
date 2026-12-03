@@ -60,10 +60,7 @@ public class StateGraph {
   }
 
   public ReplayPlan replayPlan(StateFingerprint targetState) {
-
-    if (!outgoing.containsKey(targetState)) {
-      throw new IllegalArgumentException("Unknown state: " + targetState);
-    }
+    requireKnown(targetState);
 
     Set<StateFingerprint> sources = new LinkedHashSet<>();
     sources.add(root);
@@ -75,6 +72,21 @@ public class StateGraph {
         .filter(fingerprint -> !notUrlAddressable.contains(fingerprint))
         .forEach(sources::add);
 
+    return planFrom(sources, targetState);
+  }
+
+  public ReplayPlan rootReplayPlan(StateFingerprint targetState) {
+    requireKnown(targetState);
+    return planFrom(Set.of(root), targetState);
+  }
+
+  private void requireKnown(StateFingerprint state) {
+    if (!outgoing.containsKey(state)) {
+      throw new IllegalArgumentException("Unknown state: " + state);
+    }
+  }
+
+  private ReplayPlan planFrom(Set<StateFingerprint> sources, StateFingerprint targetState) {
     if (sources.contains(targetState))
       return new ReplayPlan(targetState, targetState.url(), new ArrayList<>());
 

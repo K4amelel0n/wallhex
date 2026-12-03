@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.graph.ReplayPlan;
 import wallhex.crawler.graph.StateFingerprint;
+import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
@@ -28,9 +29,21 @@ class TaskExecutorTest {
     @Test
     void shouldWorkWithoutPlaywright() {
       TaskExecutor fake =
-          (task, plan) ->
-              new ExecutionResult.Failure(
+          new TaskExecutor() {
+            @Override
+            public BrowserObservation open(String url) {
+              return new BrowserObservation(url, "", List.of());
+            }
+
+            @Override
+            public ExecutionResult execute(CrawlTask task, ReplayPlan plan) {
+              return new ExecutionResult.Failure(
                   new ExecutionError(task, ErrorKind.CLICK_TIMEOUT, "fake failure"));
+            }
+
+            @Override
+            public void close() {}
+          };
 
       ExecutionResult result = fake.execute(TASK, PLAN);
 
