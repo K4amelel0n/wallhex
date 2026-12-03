@@ -29,6 +29,14 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
   }
 
   @Override
+  public BrowserObservation open(String url) {
+    browser.navigate(url);
+    BrowserObservation observation = browser.observe();
+    currentState = new StateFingerprint(observation);
+    return observation;
+  }
+
+  @Override
   public ExecutionResult execute(CrawlTask task, ReplayPlan plan) {
     try {
       if (task.sourceState().equals(currentState)) {
