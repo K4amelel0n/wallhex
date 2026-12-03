@@ -498,6 +498,61 @@ class StateGraphTest {
   }
 
   @Nested
+  class RootReplayPlan {
+
+    private final StateFingerprint pageA = state("https://example.com/a", "#a");
+    private final StateFingerprint pageB = state("https://example.com/b", "#b");
+    private final StateFingerprint pageC = state("https://example.com/b", "#c");
+
+    @BeforeEach
+    void registerPath() {
+      graph.registerTransition(ROOT, click("#toA"), pageA);
+      graph.registerTransition(pageA, click("#toB"), pageB);
+      graph.registerTransition(pageB, click("#toC"), pageC);
+    }
+
+    private List<String> selectorsOf(StateFingerprint target) {
+      return graph.rootReplayPlan(target).actions().stream().map(ElementTarget::selector).toList();
+    }
+
+    @Test
+    void shouldReturnNoActionsForRoot() {
+      var plan = graph.rootReplayPlan(ROOT);
+
+      assertEquals(ROOT, plan.startState());
+      assertTrue(plan.actions().isEmpty());
+    }
+
+    @Test
+    void shouldStartFromRootEvenWhenUrlAddressableStateExists() {
+      var plan = graph.rootReplayPlan(pageC);
+
+      assertEquals(ROOT, plan.startState());
+      assertEquals(ROOT.url(), plan.startUrl());
+      assertEquals(List.of("#toA", "#toB", "#toC"), selectorsOf(pageC));
+    }
+
+    @Test
+    void shouldDifferFromReplayPlanWhenNearerEntryExists() {
+      assertEquals(pageB, graph.replayPlan(pageC).startState());
+      assertEquals(ROOT, graph.rootReplayPlan(pageC).startState());
+    }
+
+    @Test
+    void shouldIgnoreMarkedStates() {
+      graph.markNotUrlAddressable(pageB);
+
+      assertEquals(ROOT, graph.rootReplayPlan(pageC).startState());
+      assertEquals(pageA, graph.replayPlan(pageC).startState());
+    }
+
+    @Test
+    void shouldRejectUnknownState() {
+      assertThrows(IllegalArgumentException.class, () -> graph.rootReplayPlan(PRODUCT));
+    }
+  }
+
+  @Nested
   class MarkNotUrlAddressable {
 
     @Test
