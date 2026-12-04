@@ -76,6 +76,13 @@ class NetworkMonitor {
     return requestsBuffer.stream().toList();
   }
 
+  public void forgetInFlight() {
+    if (!requests.isEmpty()) {
+      log.info("Dropping {} in-flight request(s) of the unloaded document", requests.size());
+      requests.clear();
+    }
+  }
+
   private void logInFlightAtCap() {
     if (!log.isInfoEnabled()) {
       return;

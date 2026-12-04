@@ -87,6 +87,7 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   public ActionResult navigate(String url) {
+    networkMonitor.forgetInFlight();
     if (isSameDocument(page.url(), url)) {
       page.navigate("about:blank");
     }
