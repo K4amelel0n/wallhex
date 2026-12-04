@@ -59,7 +59,9 @@ public class PlaywrightBrowser implements AutoCloseable {
 
   public PlaywrightBrowser(BrowserConfig config) {
     this.config = Objects.requireNonNull(config, "config");
-    networkMonitor = new NetworkMonitor(config.requestResourceTypes());
+    networkMonitor =
+        new NetworkMonitor(
+            config.requestResourceTypes(), config.networkWaitCap(), config.waitHosts());
 
     playwright = Playwright.create();
 

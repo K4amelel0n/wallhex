@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import wallhex.crawler.browser.PlaywrightBrowser;
 import wallhex.crawler.engine.CrawlerEngine;
+import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlingConfig;
 import wallhex.crawler.policy.CrawlingPolicy;
@@ -19,9 +20,12 @@ public class App {
     String rootUrl = args.length > 0 ? args[0] : DEFAULT_ROOT_URL;
     log.info("Crawling {}", rootUrl);
 
-    CrawlingPolicy policy = new CrawlingPolicy(CrawlingConfig.forRoot(rootUrl));
+    CrawlingConfig crawlingConfig = CrawlingConfig.forRoot(rootUrl);
+    CrawlingPolicy policy = new CrawlingPolicy(crawlingConfig);
+    BrowserConfig browserConfig =
+        BrowserConfig.defaults().withWaitHosts(crawlingConfig.allowedHosts());
     CrawlerEngine engine =
-        new CrawlerEngine(new CrawlerWorker(new PlaywrightBrowser()), policy, rootUrl);
+        new CrawlerEngine(new CrawlerWorker(new PlaywrightBrowser(browserConfig)), policy, rootUrl);
 
     CrawlResult result = engine.crawl();
 
