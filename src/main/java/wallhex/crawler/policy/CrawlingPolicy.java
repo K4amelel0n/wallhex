@@ -17,8 +17,24 @@ public class CrawlingPolicy {
     if (task.depth() > config.maxDepth()) {
       return false;
     }
+    if (!isHrefInScope(task.action().href())) {
+      return false;
+    }
     String text = task.action().expectedText().toLowerCase(Locale.ROOT);
     return config.excludedKeywords().stream().noneMatch(text::contains);
+  }
+
+  private boolean isHrefInScope(String href) {
+    if (href == null || href.isBlank()) {
+      return true;
+    }
+    try {
+      String scheme = URI.create(href).getScheme();
+      boolean web = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+      return !web || isInScope(href);
+    } catch (IllegalArgumentException e) {
+      return true;
+    }
   }
 
   public boolean isInScope(String url) {

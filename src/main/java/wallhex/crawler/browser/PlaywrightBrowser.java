@@ -152,7 +152,8 @@ public class PlaywrightBrowser implements AutoCloseable {
                 new ElementTarget(
                     element.locator(),
                     ElementIdentity.identityKey(pageUrl, element),
-                    element.accessibleName()))
+                    element.accessibleName(),
+                    element.href()))
         .toList();
   }
 

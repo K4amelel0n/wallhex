@@ -121,6 +121,10 @@ public class CrawlerEngine {
   private void handle(CrawlEvent event) {
     switch (event) {
       case CrawlEvent.PageObserved e -> {
+        if (!policy.isInScope(e.url())) {
+          log.info("  PAGE {} is out of scope, not registered", e.url());
+          return;
+        }
         log.info("  PAGE {} ({} candidates)", e.url(), e.candidates().size());
         e.candidates().forEach(candidate -> graph.addComponent(e.url(), candidate));
         int depth = currentTask == null ? 1 : currentTask.depth() + 1;
@@ -133,18 +137,30 @@ public class CrawlerEngine {
         schedule(e.pageUrl(), e.revealed(), e.task().depth() + 1);
       }
       case CrawlEvent.NavigationOccurred e -> {
+        if (!policy.isInScope(e.toUrl())) {
+          log.info("  NAVIGATED {} -> {} is out of scope, not registered", e.fromUrl(), e.toUrl());
+          return;
+        }
         log.info("  NAVIGATED {} -> {}", e.fromUrl(), e.toUrl());
         graph.addNavigationEdge(e.task().pageUrl(), e.task().action(), e.toUrl());
       }
       case CrawlEvent.RequestsCaptured e -> {
-        log.info("  {} request(s) captured", e.requests().size());
-        e.requests().forEach(request -> requests.add(new TaskRequest(e.task(), request)));
+        var inScope = e.requests().stream().filter(r -> policy.isInScope(r.url())).toList();
+        log.info(
+            "  {} request(s) captured, {} out of scope dropped",
+            inScope.size(),
+            e.requests().size() - inScope.size());
+        inScope.forEach(request -> requests.add(new TaskRequest(e.task(), request)));
       }
       case CrawlEvent.PageRequestsCaptured e -> {
         if (pagesWithLoadRequests.add(UrlNormalizer.normalizeUrl(e.pageUrl()))) {
+          var inScope = e.requests().stream().filter(r -> policy.isInScope(r.url())).toList();
           log.info(
-              "  {} request(s) captured on first load of {}", e.requests().size(), e.pageUrl());
-          e.requests().forEach(request -> pageRequests.add(new PageRequest(e.pageUrl(), request)));
+              "  {} request(s) captured on first load of {}, {} out of scope dropped",
+              inScope.size(),
+              e.pageUrl(),
+              e.requests().size() - inScope.size());
+          inScope.forEach(request -> pageRequests.add(new PageRequest(e.pageUrl(), request)));
         }
       }
       case CrawlEvent.TaskFinished e -> {
