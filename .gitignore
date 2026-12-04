@@ -19,3 +19,6 @@ target/
 .classpath
 .project
 .settings
+# Evaluation output
+evaluation/results/
+*.har
