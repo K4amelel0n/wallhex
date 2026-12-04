@@ -1,0 +1,31 @@
+env:
+  contexts:
+    - name: juice-shop
+      urls:
+        - http://juice-shop:3000
+      includePaths:
+        - "http://juice-shop:3000.*"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: spiderAjax
+    parameters:
+      context: juice-shop
+      url: http://juice-shop:3000
+      maxDuration: 40
+      maxCrawlDepth: 10
+      numberOfBrowsers: 1
+      inScopeOnly: true
+      browserId: firefox-headless
+      clickDefaultElems: true
+      clickElemsOnce: true
+      randomInputs: true
+
+  - type: export
+    parameters:
+      context: juice-shop
+      type: har
+      source: all
+      fileName: /zap/wrk/ajax-spider.har

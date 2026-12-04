@@ -1,0 +1,25 @@
+name: wallhex-eval
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop
+    ports:
+      - "3000:3000"
+
+  zap-ajax-spider:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["ajax-spider"]
+    depends_on:
+      - juice-shop
+    volumes:
+      - ./zap:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/ajax-spider.yaml
+
+  zap-spider:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["spider"]
+    depends_on:
+      - juice-shop
+    volumes:
+      - ./zap:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/spider.yaml
