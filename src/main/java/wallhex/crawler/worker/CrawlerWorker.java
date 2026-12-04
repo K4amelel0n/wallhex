@@ -1,6 +1,7 @@
 package wallhex.crawler.worker;
 
 import com.microsoft.playwright.PlaywrightException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -16,6 +17,7 @@ import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
 import wallhex.crawler.model.ExecutionError;
+import wallhex.crawler.model.FormTarget;
 import wallhex.crawler.util.UrlNormalizer;
 
 public class CrawlerWorker implements TaskExecutor, AutoCloseable {
@@ -39,6 +41,7 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
     lastObservedUrl = observation.url();
     pageDirty = false;
     listener.onEvent(new CrawlEvent.PageRequestsCaptured(observation.url(), loaded.requests()));
+    emitPageForms(observation.url(), browser.discoverForms(), listener);
     return observation;
   }
 
@@ -69,14 +72,17 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
     try {
       BrowserObservation beforeClick = browser.observe();
       Set<String> before = identityKeys(beforeClick.interactionCandidates());
+      Set<FormTarget> formsBefore = new HashSet<>(browser.discoverForms());
 
       ActionResult result = browser.click(task.action());
       listener.onEvent(new CrawlEvent.RequestsCaptured(task, result.requests()));
       BrowserObservation after = browser.observe();
+      List<FormTarget> formsAfter = browser.discoverForms();
 
       if (!sameUrl(after.url(), beforeClick.url())) {
         listener.onEvent(new CrawlEvent.NavigationOccurred(task, beforeClick.url(), after.url()));
         listener.onEvent(new CrawlEvent.PageObserved(after.url(), after.interactionCandidates()));
+        emitPageForms(after.url(), formsAfter, listener);
         pageDirty = true;
       } else {
         List<ElementTarget> revealed =
@@ -85,6 +91,11 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
                 .toList();
         if (!revealed.isEmpty()) {
           listener.onEvent(new CrawlEvent.ComponentsRevealed(task, after.url(), revealed));
+        }
+        List<FormTarget> revealedForms =
+            formsAfter.stream().filter(form -> !formsBefore.contains(form)).toList();
+        if (!revealedForms.isEmpty()) {
+          listener.onEvent(new CrawlEvent.FormsDiscovered(task, revealedForms));
         }
         if (!identityKeys(after.interactionCandidates()).equals(before)) {
           pageDirty = true;
@@ -98,6 +109,13 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
       fail(task, ErrorKind.CLICK_TIMEOUT, e, listener);
     } catch (PlaywrightException e) {
       fail(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e, listener);
+    }
+  }
+
+  private static void emitPageForms(
+      String pageUrl, List<FormTarget> forms, CrawlListener listener) {
+    if (!forms.isEmpty()) {
+      listener.onEvent(new CrawlEvent.PageFormsDiscovered(pageUrl, forms));
     }
   }
 

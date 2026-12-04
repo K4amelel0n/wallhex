@@ -7,6 +7,8 @@ public record CrawlResult(
     ClientGraph graph,
     List<TaskRequest> requests,
     List<PageRequest> pageRequests,
+    List<TaskForm> forms,
+    List<PageForm> pageForms,
     CrawlCounters counters) {
 
   public CrawlResult {
@@ -18,5 +20,7 @@ public record CrawlResult(
     }
     requests = List.copyOf(requests);
     pageRequests = List.copyOf(pageRequests);
+    forms = List.copyOf(forms);
+    pageForms = List.copyOf(pageForms);
   }
 }

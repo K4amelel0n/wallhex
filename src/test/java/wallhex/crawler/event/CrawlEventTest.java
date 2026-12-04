@@ -216,6 +216,8 @@ class CrawlEventTest {
         case CrawlEvent.NavigationOccurred e -> "navigation";
         case CrawlEvent.RequestsCaptured e -> "requests";
         case CrawlEvent.PageRequestsCaptured e -> "page requests";
+        case CrawlEvent.FormsDiscovered e -> "forms";
+        case CrawlEvent.PageFormsDiscovered e -> "page forms";
         case CrawlEvent.TaskFinished e -> "finished";
         case CrawlEvent.TaskFailed e -> "failed";
       };

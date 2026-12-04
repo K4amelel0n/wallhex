@@ -15,7 +15,9 @@ import wallhex.crawler.model.CrawlCounters;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.PageForm;
 import wallhex.crawler.model.PageRequest;
+import wallhex.crawler.model.TaskForm;
 import wallhex.crawler.model.TaskRequest;
 import wallhex.crawler.model.TaskStatus;
 import wallhex.crawler.policy.CrawlingPolicy;
@@ -36,6 +38,9 @@ public class CrawlerEngine {
   private List<TaskRequest> requests;
   private List<PageRequest> pageRequests;
   private Set<String> pagesWithLoadRequests;
+  private List<TaskForm> forms;
+  private List<PageForm> pageForms;
+  private Set<String> pagesWithForms;
   private CrawlTask currentTask;
   private int executedTasks;
   private int failedTasks;
@@ -63,6 +68,9 @@ public class CrawlerEngine {
       requests = new ArrayList<>();
       pageRequests = new ArrayList<>();
       pagesWithLoadRequests = new HashSet<>();
+      forms = new ArrayList<>();
+      pageForms = new ArrayList<>();
+      pagesWithForms = new HashSet<>();
       currentTask = null;
       executedTasks = 0;
       failedTasks = 0;
@@ -94,6 +102,8 @@ public class CrawlerEngine {
           graph,
           requests,
           pageRequests,
+          forms,
+          pageForms,
           new CrawlCounters(executedTasks, failedTasks, reloadsAvoided));
     }
   }
@@ -161,6 +171,25 @@ public class CrawlerEngine {
               e.pageUrl(),
               e.requests().size() - inScope.size());
           inScope.forEach(request -> pageRequests.add(new PageRequest(e.pageUrl(), request)));
+        }
+      }
+      case CrawlEvent.FormsDiscovered e -> {
+        var inScope = e.forms().stream().filter(f -> policy.isInScope(f.action())).toList();
+        log.info(
+            "  {} form(s) revealed, {} out of scope dropped",
+            inScope.size(),
+            e.forms().size() - inScope.size());
+        inScope.forEach(form -> forms.add(new TaskForm(e.task(), form)));
+      }
+      case CrawlEvent.PageFormsDiscovered e -> {
+        if (pagesWithForms.add(UrlNormalizer.normalizeUrl(e.pageUrl()))) {
+          var inScope = e.forms().stream().filter(f -> policy.isInScope(f.action())).toList();
+          log.info(
+              "  {} form(s) found on first load of {}, {} out of scope dropped",
+              inScope.size(),
+              e.pageUrl(),
+              e.forms().size() - inScope.size());
+          inScope.forEach(form -> pageForms.add(new PageForm(e.pageUrl(), form)));
         }
       }
       case CrawlEvent.TaskFinished e -> {

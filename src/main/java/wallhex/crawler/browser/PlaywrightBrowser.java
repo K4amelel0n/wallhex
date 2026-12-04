@@ -17,6 +17,7 @@ import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormTarget;
 
 /**
  * A browser session that navigates, observes the DOM and clicks targets, exposing only plain data.
@@ -120,6 +121,14 @@ public class PlaywrightBrowser implements AutoCloseable {
   public BrowserObservation observe() {
 
     return new BrowserObservation(page.url(), page.content(), findClickableElements());
+  }
+
+  @SuppressWarnings("unchecked")
+  public List<FormTarget> discoverForms() {
+    List<Map<String, Object>> result =
+        (List<Map<String, Object>>)
+            page.locator("form").evaluateAll(JsScript.DISCOVER_FORMS.source());
+    return result.stream().map(raw -> MAPPER.convertValue(raw, FormTarget.class)).toList();
   }
 
   public ActionResult click(ElementTarget target) {
