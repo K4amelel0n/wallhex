@@ -5,6 +5,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.TimeoutError;
 import java.time.Duration;
 import java.util.List;
@@ -41,6 +42,10 @@ public class PlaywrightBrowser implements AutoCloseable {
   private Page page;
   private final BrowserConfig config;
   private final NetworkMonitor networkMonitor;
+
+  private static final List<String> OVERLAY_DISMISS_SELECTORS =
+      List.of(".cc-window .cc-dismiss", ".cc-window .cc-btn");
+  private static final double OVERLAY_DISMISS_TIMEOUT_MS = 1000;
 
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
@@ -85,7 +90,20 @@ public class PlaywrightBrowser implements AutoCloseable {
     ActionResult result =
         new ActionResult(networkMonitor.captureRequests(page, () -> page.navigate(url)));
     page.keyboard().press("Escape");
+    dismissOverlays();
     return result;
+  }
+
+  private void dismissOverlays() {
+    for (String selector : OVERLAY_DISMISS_SELECTORS) {
+      try {
+        Locator control = page.locator(selector).first();
+        if (control.isVisible()) {
+          control.click(new Locator.ClickOptions().setTimeout(OVERLAY_DISMISS_TIMEOUT_MS));
+        }
+      } catch (PlaywrightException ignored) {
+      }
+    }
   }
 
   private static boolean isSameDocument(String currentUrl, String targetUrl) {

@@ -119,6 +119,30 @@ public class PlaywrightBrowserTest {
     }
 
     @Test
+    void shouldDismissCookieBannerAfterNavigation() {
+      String html =
+          """
+          <div class="cc-window">
+            <a class="cc-btn cc-dismiss" role="button" tabindex="0"
+               onclick="document.querySelector('.cc-window').remove()">Dismiss</a>
+          </div>
+          """;
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(htmlUrl(html));
+
+        assertFalse(browser.observe().dom().contains("cc-window"));
+      }
+    }
+
+    @Test
+    void shouldNotFailWhenNoOverlayIsPresent() {
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        assertDoesNotThrow(() -> browser.navigate(htmlUrl("<p>plain</p>")));
+      }
+    }
+
+    @Test
     void shouldReloadWhenNavigatingToCurrentUrl() {
       String url =
           htmlUrl(
