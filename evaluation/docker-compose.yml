@@ -4,7 +4,26 @@ services:
   juice-shop:
     image: bkimminich/juice-shop
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    profiles: ["dvwa"]
+    environment:
+      DB_SERVER: dvwa-db
+    depends_on:
+      - dvwa-db
+    ports:
+      - "127.0.0.1:4280:80"
+
+  dvwa-db:
+    image: mariadb:10
+    profiles: ["dvwa"]
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
 
   zap-ajax-spider:
     image: ghcr.io/zaproxy/zaproxy:stable
