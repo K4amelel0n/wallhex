@@ -1,25 +1,29 @@
 package wallhex.crawler.worker;
 
 import com.microsoft.playwright.PlaywrightException;
-import java.util.Optional;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import wallhex.crawler.browser.ClickTimeoutException;
 import wallhex.crawler.browser.PlaywrightBrowser;
 import wallhex.crawler.browser.TargetNotClickableException;
-import wallhex.crawler.graph.ReplayPlan;
-import wallhex.crawler.graph.StateFingerprint;
+import wallhex.crawler.event.CrawlEvent;
+import wallhex.crawler.event.CrawlListener;
+import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
 import wallhex.crawler.model.ExecutionError;
-import wallhex.crawler.model.ExecutionResult;
+import wallhex.crawler.util.UrlNormalizer;
 
 public class CrawlerWorker implements TaskExecutor, AutoCloseable {
 
   private final PlaywrightBrowser browser;
 
-  private StateFingerprint currentState;
+  private String lastObservedUrl;
+  private boolean pageDirty;
 
   public CrawlerWorker(PlaywrightBrowser browser) {
     if (browser == null) {
@@ -29,86 +33,94 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
   }
 
   @Override
-  public BrowserObservation open(String url) {
-    browser.navigate(url);
+  public BrowserObservation open(String url, CrawlListener listener) {
+    ActionResult loaded = browser.navigate(url);
     BrowserObservation observation = browser.observe();
-    currentState = new StateFingerprint(observation);
+    lastObservedUrl = observation.url();
+    pageDirty = false;
+    listener.onEvent(new CrawlEvent.PageRequestsCaptured(observation.url(), loaded.requests()));
     return observation;
   }
 
   @Override
-  public ExecutionResult execute(CrawlTask task, ReplayPlan plan) {
+  public void execute(CrawlTask task, ReplayPath path, CrawlListener listener) {
+    boolean reload = needsReload(path);
+    if (reload) {
+      ActionResult loaded;
+      try {
+        loaded = browser.navigate(path.startUrl());
+      } catch (RuntimeException e) {
+        fail(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e, listener);
+        return;
+      }
+      listener.onEvent(new CrawlEvent.PageRequestsCaptured(path.startUrl(), loaded.requests()));
+      try {
+        for (ElementTarget action : path.actions()) {
+          browser.click(action);
+        }
+      } catch (RuntimeException e) {
+        fail(task, ErrorKind.PREREQUISITE_FAILED, e, listener);
+        return;
+      }
+      pageDirty = !path.actions().isEmpty();
+    }
+    boolean reachedWithoutReload = !reload;
+
     try {
-      if (task.sourceState().equals(currentState)) {
-        try {
-          return clickTarget(task, true);
-        } catch (TargetNotClickableException | ClickTimeoutException e) {
-          currentState = null;
+      BrowserObservation beforeClick = browser.observe();
+      Set<String> before = identityKeys(beforeClick.interactionCandidates());
+
+      ActionResult result = browser.click(task.action());
+      listener.onEvent(new CrawlEvent.RequestsCaptured(task, result.requests()));
+      BrowserObservation after = browser.observe();
+
+      if (!sameUrl(after.url(), beforeClick.url())) {
+        listener.onEvent(new CrawlEvent.NavigationOccurred(task, beforeClick.url(), after.url()));
+        listener.onEvent(new CrawlEvent.PageObserved(after.url(), after.interactionCandidates()));
+        pageDirty = true;
+      } else {
+        List<ElementTarget> revealed =
+            after.interactionCandidates().stream()
+                .filter(candidate -> !before.contains(candidate.identityKey()))
+                .toList();
+        if (!revealed.isEmpty()) {
+          listener.onEvent(new CrawlEvent.ComponentsRevealed(task, after.url(), revealed));
+        }
+        if (!identityKeys(after.interactionCandidates()).equals(before)) {
+          pageDirty = true;
         }
       }
-
-      Optional<ExecutionError> reachError = reach(task, plan);
-      if (reachError.isPresent()) {
-        currentState = null;
-        return new ExecutionResult.Failure(reachError.get());
-      }
-
-      return clickTarget(task, false);
+      lastObservedUrl = after.url();
+      listener.onEvent(new CrawlEvent.TaskFinished(task, reachedWithoutReload));
     } catch (TargetNotClickableException e) {
-      return failure(task, ErrorKind.TARGET_NOT_CLICKABLE, e);
+      fail(task, ErrorKind.TARGET_NOT_CLICKABLE, e, listener);
     } catch (ClickTimeoutException e) {
-      return failure(task, ErrorKind.CLICK_TIMEOUT, e);
+      fail(task, ErrorKind.CLICK_TIMEOUT, e, listener);
     } catch (PlaywrightException e) {
-      return failure(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e);
+      fail(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e, listener);
     }
   }
 
-  private ExecutionResult clickTarget(CrawlTask task, boolean reachedWithoutReload) {
-    ActionResult actionResult = browser.click(task.action());
-    BrowserObservation observation = browser.observe();
-    currentState = new StateFingerprint(observation);
-    return new ExecutionResult.Success(observation, actionResult, reachedWithoutReload);
+  private boolean needsReload(ReplayPath path) {
+    return pageDirty || !path.actions().isEmpty() || !sameUrl(lastObservedUrl, path.startUrl());
   }
 
-  private Optional<ExecutionError> reach(CrawlTask task, ReplayPlan plan) {
-    browser.navigate(plan.startUrl());
-    currentState = new StateFingerprint(browser.observe());
-
-    if (!currentState.equals(plan.startState())) {
-      return Optional.of(
-          new ExecutionError(
-              task,
-              ErrorKind.ENTRY_NOT_ADDRESSABLE,
-              "Loading " + plan.startUrl() + " did not reproduce the expected entry state"));
-    }
-
-    for (ElementTarget action : plan.actions()) {
-      browser.click(action);
-    }
-
-    if (!plan.actions().isEmpty()) {
-      currentState = new StateFingerprint(browser.observe());
-    }
-
-    if (!currentState.equals(task.sourceState())) {
-      return Optional.of(
-          new ExecutionError(
-              task,
-              ErrorKind.SOURCE_STATE_MISMATCH,
-              "After replay the browser is at "
-                  + currentState.url()
-                  + ", not in the source state"));
-    }
-    return Optional.empty();
+  private static boolean sameUrl(String a, String b) {
+    return a != null && UrlNormalizer.normalizeUrl(a).equals(UrlNormalizer.normalizeUrl(b));
   }
 
-  private ExecutionResult failure(CrawlTask task, ErrorKind kind, Exception cause) {
-    currentState = null;
+  private static Set<String> identityKeys(List<ElementTarget> targets) {
+    return targets.stream().map(ElementTarget::identityKey).collect(Collectors.toSet());
+  }
+
+  private void fail(CrawlTask task, ErrorKind kind, Exception cause, CrawlListener listener) {
+    pageDirty = true;
+    lastObservedUrl = null;
     String message = cause.getMessage();
     if (message == null || message.isBlank()) {
       message = cause.getClass().getSimpleName();
     }
-    return new ExecutionResult.Failure(new ExecutionError(task, kind, message));
+    listener.onEvent(new CrawlEvent.TaskFailed(task, new ExecutionError(task, kind, message)));
   }
 
   @Override

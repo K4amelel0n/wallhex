@@ -1,9 +1,13 @@
 package wallhex.crawler.model;
 
 import java.util.List;
-import wallhex.crawler.graph.StateGraph;
+import wallhex.crawler.graph.ClientGraph;
 
-public record CrawlResult(StateGraph graph, List<TaskRequest> requests, CrawlCounters counters) {
+public record CrawlResult(
+    ClientGraph graph,
+    List<TaskRequest> requests,
+    List<PageRequest> pageRequests,
+    CrawlCounters counters) {
 
   public CrawlResult {
     if (graph == null) {
@@ -13,5 +17,6 @@ public record CrawlResult(StateGraph graph, List<TaskRequest> requests, CrawlCou
       throw new IllegalArgumentException("counters must not be null");
     }
     requests = List.copyOf(requests);
+    pageRequests = List.copyOf(pageRequests);
   }
 }

@@ -1,10 +1,17 @@
 package wallhex.crawler.model;
 
-import wallhex.crawler.graph.StateFingerprint;
+public record CrawlTask(String pageUrl, ElementTarget action, int depth) {
 
-public record CrawlTask(StateFingerprint sourceState, ElementTarget action, int depth) {
+  public CrawlTask {
+    if (pageUrl == null || pageUrl.isBlank()) {
+      throw new IllegalArgumentException("pageUrl must not be blank");
+    }
+    if (action == null) {
+      throw new IllegalArgumentException("action must not be null");
+    }
+  }
 
   public TaskKey key() {
-    return new TaskKey(sourceState, action.identityKey());
+    return new TaskKey(action.identityKey());
   }
 }

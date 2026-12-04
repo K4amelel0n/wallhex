@@ -3,22 +3,17 @@ package wallhex.crawler.model;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.graph.StateFingerprint;
 
 class ExecutionErrorTest {
 
   private static final CrawlTask TASK =
-      new CrawlTask(
-          new StateFingerprint("https://example.com/home", Set.of("#menu")),
-          new ElementTarget("#buy", "buy", "Buy"),
-          1);
+      new CrawlTask("https://example.com/home", new ElementTarget("#buy", "buy", "Buy"), 1);
 
   @Nested
   class Validation {

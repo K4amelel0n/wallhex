@@ -6,33 +6,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import wallhex.crawler.graph.StateFingerprint;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.TaskStatus;
 
 class TaskQueueTest {
 
-  private static final StateFingerprint HOME = state("https://example.com/home", "#menu");
-  private static final StateFingerprint PRODUCTS = state("https://example.com/products", "#item");
+  private static final String HOME = "https://example.com/home";
+  private static final String PRODUCTS = "https://example.com/products";
 
   private TaskQueue queue;
 
-  private static StateFingerprint state(String url, String... selectors) {
-    return new StateFingerprint(url, Set.of(selectors));
+  private static CrawlTask task(String pageUrl, String selector, String identityKey) {
+    return task(pageUrl, selector, identityKey, 1);
   }
 
-  private static CrawlTask task(StateFingerprint source, String selector, String identityKey) {
-    return task(source, selector, identityKey, 1);
-  }
-
-  private static CrawlTask task(
-      StateFingerprint source, String selector, String identityKey, int depth) {
-    return new CrawlTask(source, new ElementTarget(selector, identityKey, ""), depth);
+  private static CrawlTask task(String pageUrl, String selector, String identityKey, int depth) {
+    return new CrawlTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
   }
 
   @BeforeEach
@@ -81,10 +74,10 @@ class TaskQueueTest {
     }
 
     @Test
-    void shouldAcceptSameIdentityKeyOnDifferentState() {
+    void shouldRejectSameIdentityKeyOnDifferentState() {
       queue.enqueue(task(HOME, "#a", "a"));
 
-      assertTrue(queue.enqueue(task(PRODUCTS, "#a", "a")));
+      assertFalse(queue.enqueue(task(PRODUCTS, "#a", "a")));
     }
 
     @Test

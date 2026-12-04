@@ -2,7 +2,6 @@ package wallhex.crawler.worker;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,28 +12,30 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.browser.PlaywrightBrowser;
-import wallhex.crawler.graph.ReplayPlan;
-import wallhex.crawler.graph.StateFingerprint;
+import wallhex.crawler.event.CrawlEvent;
+import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserConfig;
+import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CapturedRequest;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.ExecutionError;
-import wallhex.crawler.model.ExecutionResult;
 
 class CrawlerWorkerTest {
 
   private static final String HOME_PAGE =
       """
+      <button id="leave" onclick="location.href='/covered'">Leave</button>
+      <button id="next" onclick="location.href='/remove'">Next</button>
+      <button id="quiet">Quiet</button>
       <button id="go" onclick="fetch('/api/go', {method: 'POST', body: 'x=1'})">Go</button>
       <button id="a" onclick="
         fetch('/api/a');
@@ -59,21 +60,40 @@ class CrawlerWorkerTest {
       <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%"></div>
       """;
 
+  private static final String REMOVE_PAGE =
+      """
+      <button id="gone" onclick="this.remove()">Gone</button>
+      <button id="stay">Stay</button>
+      """;
+
   private HttpServer server;
   private List<String> hits;
+  private List<String> queries;
+  private List<CrawlEvent> events;
   private PlaywrightBrowser browser;
   private CrawlerWorker worker;
 
   @BeforeEach
   void setUp() throws IOException {
     hits = new CopyOnWriteArrayList<>();
+    queries = new CopyOnWriteArrayList<>();
+    events = new ArrayList<>();
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext(
         "/",
         exchange -> {
           String path = exchange.getRequestURI().getPath();
           hits.add(path);
-          if (path.startsWith("/api/")) {
+          if (path.equals("/p")) {
+            queries.add(String.valueOf(exchange.getRequestURI().getRawQuery()));
+            respond(exchange, "text/html", HOME_PAGE);
+          } else if (path.equals("/redir")) {
+            exchange.getResponseHeaders().set("Location", "/");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+          } else if (path.equals("/remove")) {
+            respond(exchange, "text/html", REMOVE_PAGE);
+          } else if (path.startsWith("/api/")) {
             respond(exchange, "application/json", "[]");
           } else if (path.equals("/covered")) {
             respond(exchange, "text/html", COVERED_PAGE);
@@ -111,8 +131,8 @@ class CrawlerWorkerTest {
     }
   }
 
-  private StateFingerprint currentFingerprint() {
-    return new StateFingerprint(browser.observe());
+  private BrowserObservation openQuietly(String url) {
+    return worker.open(url, event -> {});
   }
 
   private ElementTarget target(String text) {
@@ -122,38 +142,53 @@ class CrawlerWorkerTest {
         .orElseThrow();
   }
 
-  private static CrawlTask task(StateFingerprint source, ElementTarget action) {
-    return new CrawlTask(source, action, 0);
+  private static CrawlTask task(String pageUrl, ElementTarget action) {
+    return new CrawlTask(pageUrl, action, 0);
   }
 
-  private static List<String> urlsOf(ExecutionResult.Success success) {
-    return success.actionResult().requests().stream().map(CapturedRequest::url).toList();
+  private void run(CrawlTask task, ReplayPath path) {
+    worker.execute(task, path, events::add);
+  }
+
+  private <T extends CrawlEvent> T only(Class<T> type) {
+    List<T> matching = events.stream().filter(type::isInstance).map(type::cast).toList();
+    assertEquals(1, matching.size(), "events: " + events);
+    return matching.get(0);
+  }
+
+  private List<String> eventTypes() {
+    return events.stream().map(event -> event.getClass().getSimpleName()).toList();
+  }
+
+  private static List<String> urlsOf(CrawlEvent.RequestsCaptured event) {
+    return event.requests().stream().map(CapturedRequest::url).toList();
+  }
+
+  private ErrorKind failureKind() {
+    return only(CrawlEvent.TaskFailed.class).error().kind();
   }
 
   // Facts about the test application, read through the same browser the worker will own.
   private record Fixture(
-      StateFingerprint home,
-      StateFingerprint afterAlphaBeta,
-      ElementTarget go,
-      ElementTarget alpha,
-      ElementTarget beta,
-      ElementTarget gamma) {}
+      ElementTarget go, ElementTarget alpha, ElementTarget beta, ElementTarget gamma) {}
 
   private Fixture exploreHomePage() {
     browser.navigate(baseUrl());
-    StateFingerprint home = currentFingerprint();
     ElementTarget go = target("Go");
     ElementTarget alpha = target("Alpha");
     browser.click(alpha);
     ElementTarget beta = target("Beta");
     browser.click(beta);
-    StateFingerprint afterAlphaBeta = currentFingerprint();
     ElementTarget gamma = target("Gamma");
-    return new Fixture(home, afterAlphaBeta, go, alpha, beta, gamma);
+    return new Fixture(go, alpha, beta, gamma);
   }
 
-  private ReplayPlan rootPlan(Fixture fixture, ElementTarget... actions) {
-    return new ReplayPlan(fixture.home(), baseUrl(), List.of(actions));
+  private ReplayPath homePath(ElementTarget... actions) {
+    return new ReplayPath(baseUrl(), List.of(actions));
+  }
+
+  private CrawlTask homeTask(ElementTarget action) {
+    return task(baseUrl(), action);
   }
 
   @Nested
@@ -161,16 +196,25 @@ class CrawlerWorkerTest {
 
     @Test
     void shouldReturnObservationOfRootUrl() {
-      var observation = worker.open(baseUrl());
+      var observation = openQuietly(baseUrl());
 
       assertEquals(baseUrl(), observation.url());
       assertFalse(observation.interactionCandidates().isEmpty());
     }
 
     @Test
-    void shouldRememberOpenedPageAsCurrentState() {
-      var observation = worker.open(baseUrl());
-      var home = new StateFingerprint(observation);
+    void shouldEmitPageRequestsOfTheFirstLoad() {
+      worker.open(baseUrl(), events::add);
+
+      var captured = only(CrawlEvent.PageRequestsCaptured.class);
+      assertEquals(baseUrl(), captured.pageUrl());
+      assertEquals(
+          List.of(baseUrl()), captured.requests().stream().map(CapturedRequest::url).toList());
+    }
+
+    @Test
+    void shouldRememberOpenedPageSoFirstTaskSkipsReload() {
+      var observation = openQuietly(baseUrl());
       var go =
           observation.interactionCandidates().stream()
               .filter(candidate -> candidate.expectedText().equals("Go"))
@@ -178,10 +222,9 @@ class CrawlerWorkerTest {
               .orElseThrow();
       hits.clear();
 
-      var result = worker.execute(task(home, go), new ReplayPlan(home, baseUrl(), List.of()));
+      run(homeTask(go), homePath());
 
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertTrue(success.reachedWithoutReload());
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
       assertFalse(hits.contains("/"));
     }
   }
@@ -190,64 +233,275 @@ class CrawlerWorkerTest {
   class Success {
 
     @Test
-    void shouldClickTargetAndReturnObservation() {
+    void shouldEmitEventsInOrder() {
       Fixture app = exploreHomePage();
 
-      ExecutionResult result = worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
 
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertEquals(baseUrl(), success.observation().url());
-      assertEquals(List.of(baseUrl() + "api/go"), urlsOf(success));
+      assertEquals(
+          List.of("PageRequestsCaptured", "RequestsCaptured", "TaskFinished"), eventTypes());
     }
 
     @Test
-    void shouldReplayTwoStepPathBeforeFinalClick() {
+    void shouldAttributeRequestsOfTheTargetClick() {
+      Fixture app = exploreHomePage();
+
+      run(homeTask(app.go()), homePath());
+
+      assertEquals(List.of(baseUrl() + "api/go"), urlsOf(only(CrawlEvent.RequestsCaptured.class)));
+    }
+
+    @Test
+    void shouldEmitEmptyRequestsEventWhenClickSendsNothing() {
+      openQuietly(baseUrl());
+
+      run(homeTask(target("Quiet")), homePath());
+
+      assertEquals(List.of(), only(CrawlEvent.RequestsCaptured.class).requests());
+    }
+
+    @Test
+    void shouldReplayPrerequisitesPassively() {
       Fixture app = exploreHomePage();
       hits.clear();
 
-      ExecutionResult result =
-          worker.execute(
-              task(app.afterAlphaBeta(), app.gamma()), rootPlan(app, app.alpha(), app.beta()));
+      run(homeTask(app.gamma()), homePath(app.alpha(), app.beta()));
 
-      assertInstanceOf(ExecutionResult.Success.class, result);
       assertTrue(hits.contains("/api/a"));
       assertTrue(hits.contains("/api/b"));
-      assertTrue(hits.contains("/api/c"));
-    }
-
-    @Test
-    void shouldReturnOnlyRequestsOfFinalClick() {
-      Fixture app = exploreHomePage();
-
-      ExecutionResult result =
-          worker.execute(
-              task(app.afterAlphaBeta(), app.gamma()), rootPlan(app, app.alpha(), app.beta()));
-
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertEquals(List.of(baseUrl() + "api/c"), urlsOf(success));
+      assertEquals(List.of(baseUrl() + "api/c"), urlsOf(only(CrawlEvent.RequestsCaptured.class)));
     }
 
     @Test
     void shouldReportReloadOnFirstTask() {
       Fixture app = exploreHomePage();
 
-      ExecutionResult result = worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
 
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertFalse(success.reachedWithoutReload());
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
     }
 
     @Test
-    void shouldSkipReloadWhenSourceStateIsCurrent() {
+    void shouldSkipReloadWhenPageIsUnchanged() {
       Fixture app = exploreHomePage();
-      worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
+      events.clear();
       hits.clear();
 
-      ExecutionResult result = worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
 
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertTrue(success.reachedWithoutReload());
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
       assertFalse(hits.contains("/"));
+    }
+
+    @Test
+    void shouldEmitPageRequestsWhenThePageIsReloaded() {
+      Fixture app = exploreHomePage();
+
+      run(homeTask(app.go()), homePath());
+
+      var captured = only(CrawlEvent.PageRequestsCaptured.class);
+      assertEquals(baseUrl(), captured.pageUrl());
+      assertEquals(
+          List.of(baseUrl()), captured.requests().stream().map(CapturedRequest::url).toList());
+    }
+
+    @Test
+    void shouldNotEmitPageRequestsWhenReloadIsSkipped() {
+      Fixture app = exploreHomePage();
+      run(homeTask(app.go()), homePath());
+      events.clear();
+
+      run(homeTask(app.go()), homePath());
+
+      assertTrue(events.stream().noneMatch(CrawlEvent.PageRequestsCaptured.class::isInstance));
+    }
+
+    @Test
+    void shouldReloadAfterClickThatRevealedComponents() {
+      openQuietly(baseUrl());
+      ElementTarget alpha = target("Alpha");
+      ElementTarget go = target("Go");
+      run(homeTask(alpha), homePath());
+      events.clear();
+      hits.clear();
+
+      run(homeTask(go), homePath());
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertTrue(hits.contains("/"));
+    }
+
+    @Test
+    void shouldReloadWhenPathHasPrerequisites() {
+      Fixture app = exploreHomePage();
+      openQuietly(baseUrl());
+      hits.clear();
+
+      run(homeTask(app.beta()), homePath(app.alpha()));
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertTrue(hits.contains("/"));
+    }
+  }
+
+  @Nested
+  class RevealedComponents {
+
+    @Test
+    void shouldEmitOnlyNewCandidates() {
+      openQuietly(baseUrl());
+      ElementTarget alpha = target("Alpha");
+
+      run(homeTask(alpha), homePath());
+
+      assertEquals(List.of("RequestsCaptured", "ComponentsRevealed", "TaskFinished"), eventTypes());
+      var revealed = only(CrawlEvent.ComponentsRevealed.class);
+      assertEquals(baseUrl(), revealed.pageUrl());
+      assertEquals(
+          List.of("Beta"), revealed.revealed().stream().map(ElementTarget::expectedText).toList());
+    }
+
+    @Test
+    void shouldNotEmitWhenNothingNew() {
+      Fixture app = exploreHomePage();
+
+      run(homeTask(app.go()), homePath());
+
+      assertTrue(events.stream().noneMatch(CrawlEvent.ComponentsRevealed.class::isInstance));
+    }
+  }
+
+  @Nested
+  class Navigation {
+
+    @Test
+    void shouldEmitNavigationAndPageObservedWhenUrlChanges() {
+      openQuietly(baseUrl());
+      ElementTarget link = target("Leave");
+
+      run(homeTask(link), homePath());
+
+      assertEquals(
+          List.of("RequestsCaptured", "NavigationOccurred", "PageObserved", "TaskFinished"),
+          eventTypes());
+      var navigation = only(CrawlEvent.NavigationOccurred.class);
+      assertEquals(baseUrl(), navigation.fromUrl());
+      assertEquals(baseUrl() + "covered", navigation.toUrl());
+      var page = only(CrawlEvent.PageObserved.class);
+      assertEquals(baseUrl() + "covered", page.url());
+      assertTrue(
+          page.candidates().stream()
+              .anyMatch(candidate -> candidate.expectedText().equals("Under")));
+    }
+
+    @Test
+    void shouldReloadAfterNavigation() {
+      openQuietly(baseUrl());
+      ElementTarget go = target("Go");
+      run(homeTask(target("Leave")), homePath());
+      events.clear();
+      hits.clear();
+
+      run(homeTask(go), homePath());
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertTrue(hits.contains("/"));
+    }
+  }
+
+  @Nested
+  class PrerequisiteThatNavigates {
+
+    @Test
+    void shouldClickTargetOnThePageTheLinkLeadsTo() {
+      openQuietly(baseUrl());
+      ElementTarget next = target("Next");
+      openQuietly(baseUrl() + "remove");
+      ElementTarget stay = target("Stay");
+
+      run(task(baseUrl(), stay), homePath(next));
+
+      assertEquals(
+          List.of("PageRequestsCaptured", "RequestsCaptured", "TaskFinished"), eventTypes());
+    }
+  }
+
+  @Nested
+  class RawUrls {
+
+    @Test
+    void shouldReloadWithTheQueryValuesOfTheReplayPath() {
+      openQuietly(baseUrl());
+      ElementTarget quiet = target("Quiet");
+      String url = baseUrl() + "p?x=1";
+
+      run(task(url, quiet), new ReplayPath(url, List.of()));
+
+      assertEquals(List.of("x=1"), queries);
+      assertEquals(
+          List.of("PageRequestsCaptured", "RequestsCaptured", "TaskFinished"), eventTypes());
+    }
+
+    @Test
+    void shouldReportRevealedComponentsAtTheCurrentUrl() {
+      String url = baseUrl() + "p?x=1";
+      openQuietly(url);
+      ElementTarget alpha = target("Alpha");
+
+      run(task(url, alpha), new ReplayPath(url, List.of()));
+
+      assertEquals(url, only(CrawlEvent.ComponentsRevealed.class).pageUrl());
+    }
+  }
+
+  @Nested
+  class Redirects {
+
+    @Test
+    void shouldNotReportNavigationWhenLoadRedirectsAndTheClickStaysOnThePage() {
+      openQuietly(baseUrl());
+      ElementTarget quiet = target("Quiet");
+      String redirecting = baseUrl() + "redir";
+
+      run(task(redirecting, quiet), new ReplayPath(redirecting, List.of()));
+
+      assertEquals(
+          List.of("PageRequestsCaptured", "RequestsCaptured", "TaskFinished"), eventTypes());
+    }
+  }
+
+  @Nested
+  class HiddenCandidates {
+
+    @Test
+    void shouldReloadAfterClickThatOnlyRemovedACandidate() {
+      String url = baseUrl() + "remove";
+      openQuietly(url);
+      ElementTarget gone = target("Gone");
+      ElementTarget stay = target("Stay");
+      run(task(url, gone), new ReplayPath(url, List.of()));
+      events.clear();
+      hits.clear();
+
+      run(task(url, stay), new ReplayPath(url, List.of()));
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertTrue(hits.contains("/remove"));
+    }
+  }
+
+  @Nested
+  class NavigateFailure {
+
+    @Test
+    void shouldFailWithUnexpectedBrowserError() {
+      openQuietly(baseUrl());
+      ElementTarget quiet = target("Quiet");
+
+      run(homeTask(quiet), new ReplayPath("wrong_url", List.of()));
+
+      assertEquals(ErrorKind.UNEXPECTED_BROWSER_ERROR, failureKind());
     }
   }
 
@@ -258,102 +512,82 @@ class CrawlerWorkerTest {
 
     @Test
     void shouldFailWithTargetNotClickable() {
-      Fixture app = exploreHomePage();
+      exploreHomePage();
 
-      ExecutionResult result = worker.execute(task(app.home(), missing), rootPlan(app));
+      run(homeTask(missing), homePath());
 
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(ErrorKind.TARGET_NOT_CLICKABLE, failure.error().kind());
+      assertEquals(ErrorKind.TARGET_NOT_CLICKABLE, failureKind());
+    }
+
+    @Test
+    void shouldEmitOnlyTaskFailed() {
+      exploreHomePage();
+
+      run(homeTask(missing), homePath());
+
+      assertEquals(List.of("PageRequestsCaptured", "TaskFailed"), eventTypes());
     }
 
     @Test
     void shouldReportTheFailedTask() {
-      Fixture app = exploreHomePage();
-      CrawlTask failing = task(app.home(), missing);
+      exploreHomePage();
+      CrawlTask failing = homeTask(missing);
 
-      ExecutionResult result = worker.execute(failing, rootPlan(app));
+      run(failing, homePath());
 
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(failing, failure.error().task());
+      assertEquals(failing, only(CrawlEvent.TaskFailed.class).task());
+      assertFalse(only(CrawlEvent.TaskFailed.class).error().message().isBlank());
     }
 
     @Test
-    void shouldReachOnceAndRetryWhenDirectClickFails() {
+    void shouldNotReloadAndRetry() {
       Fixture app = exploreHomePage();
-      worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
+      events.clear();
       hits.clear();
 
-      ExecutionResult result = worker.execute(task(app.home(), missing), rootPlan(app));
+      run(homeTask(missing), homePath());
 
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(ErrorKind.TARGET_NOT_CLICKABLE, failure.error().kind());
-      assertEquals(1, hits.stream().filter("/"::equals).count());
+      assertEquals(ErrorKind.TARGET_NOT_CLICKABLE, failureKind());
+      assertFalse(hits.contains("/"));
     }
 
     @Test
     void shouldReachFromScratchAfterFailure() {
       Fixture app = exploreHomePage();
-      worker.execute(task(app.home(), missing), rootPlan(app));
+      run(homeTask(missing), homePath());
+      events.clear();
 
-      ExecutionResult result = worker.execute(task(app.home(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath());
 
-      var success = assertInstanceOf(ExecutionResult.Success.class, result);
-      assertFalse(success.reachedWithoutReload());
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
     }
   }
 
   @Nested
-  class SourceStateMismatch {
-
-    private StateFingerprint unreachable() {
-      return new StateFingerprint(baseUrl(), Set.of("#nothing"));
-    }
+  class PrerequisiteFailure {
 
     @Test
-    void shouldFailWithSourceStateMismatch() {
+    void shouldFailWithPrerequisiteFailed() {
       Fixture app = exploreHomePage();
+      var missing = new ElementTarget("#missing", "missing", "Nope");
 
-      ExecutionResult result = worker.execute(task(unreachable(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath(missing));
 
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(ErrorKind.SOURCE_STATE_MISMATCH, failure.error().kind());
+      assertEquals(ErrorKind.PREREQUISITE_FAILED, failureKind());
+      assertFalse(only(CrawlEvent.TaskFailed.class).error().message().isBlank());
     }
 
     @Test
     void shouldNotClickTarget() {
       Fixture app = exploreHomePage();
+      var missing = new ElementTarget("#missing", "missing", "Nope");
+      hits.clear();
 
-      worker.execute(task(unreachable(), app.go()), rootPlan(app));
+      run(homeTask(app.go()), homePath(missing));
 
       assertFalse(hits.contains("/api/go"));
-    }
-  }
-
-  @Nested
-  class EntryNotAddressable {
-
-    @Test
-    void shouldFailWhenUrlDoesNotReproduceEntryState() {
-      Fixture app = exploreHomePage();
-      // Loading the home URL gives the plain home state, not the state after Alpha and Beta.
-      ReplayPlan plan = new ReplayPlan(app.afterAlphaBeta(), baseUrl(), List.of());
-
-      ExecutionResult result = worker.execute(task(app.afterAlphaBeta(), app.gamma()), plan);
-
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(ErrorKind.ENTRY_NOT_ADDRESSABLE, failure.error().kind());
-    }
-
-    @Test
-    void shouldNotReplayOrClickAfterFailedEntry() {
-      Fixture app = exploreHomePage();
-      hits.clear();
-      ReplayPlan plan = new ReplayPlan(app.afterAlphaBeta(), baseUrl(), List.of(app.alpha()));
-
-      worker.execute(task(app.afterAlphaBeta(), app.gamma()), plan);
-
-      assertFalse(hits.contains("/api/a"));
-      assertFalse(hits.contains("/api/c"));
+      assertEquals(List.of("PageRequestsCaptured", "TaskFailed"), eventTypes());
     }
   }
 
@@ -362,15 +596,40 @@ class CrawlerWorkerTest {
 
     @Test
     void shouldFailWithClickTimeoutWhenTargetIsCovered() {
-      browser.navigate(baseUrl() + "covered");
-      StateFingerprint covered = currentFingerprint();
+      String covered = baseUrl() + "covered";
+      openQuietly(covered);
       ElementTarget under = target("Under");
-      ReplayPlan plan = new ReplayPlan(covered, baseUrl() + "covered", List.of());
 
-      ExecutionResult result = worker.execute(task(covered, under), plan);
+      run(task(covered, under), new ReplayPath(covered, List.of()));
 
-      var failure = assertInstanceOf(ExecutionResult.Failure.class, result);
-      assertEquals(ErrorKind.CLICK_TIMEOUT, failure.error().kind());
+      assertEquals(ErrorKind.CLICK_TIMEOUT, failureKind());
+    }
+
+    @Test
+    void shouldNotLoadThePageAgainAfterTimeout() {
+      String covered = baseUrl() + "covered";
+      openQuietly(covered);
+      ElementTarget under = target("Under");
+      hits.clear();
+
+      run(task(covered, under), new ReplayPath(covered, List.of()));
+
+      assertFalse(hits.contains("/covered"));
+    }
+
+    @Test
+    void shouldReloadForTheNextTaskAfterTimeout() {
+      String covered = baseUrl() + "covered";
+      openQuietly(covered);
+      ElementTarget under = target("Under");
+      run(task(covered, under), new ReplayPath(covered, List.of()));
+      events.clear();
+      hits.clear();
+
+      run(task(covered, under), new ReplayPath(covered, List.of()));
+
+      assertEquals(1, hits.stream().filter("/covered"::equals).count());
+      assertEquals(ErrorKind.CLICK_TIMEOUT, failureKind());
     }
   }
 
@@ -380,22 +639,6 @@ class CrawlerWorkerTest {
     @Test
     void shouldRejectNullBrowser() {
       assertThrows(IllegalArgumentException.class, () -> new CrawlerWorker(null));
-    }
-  }
-
-  @Nested
-  class ErrorMessage {
-
-    @Test
-    void shouldNotBeBlankForFailures() {
-      Fixture app = exploreHomePage();
-
-      ExecutionResult result =
-          worker.execute(
-              task(app.home(), new ElementTarget("#missing", "missing", "Nope")), rootPlan(app));
-
-      ExecutionError error = assertInstanceOf(ExecutionResult.Failure.class, result).error();
-      assertFalse(error.message().isBlank());
     }
   }
 }

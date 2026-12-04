@@ -26,7 +26,7 @@ public record BrowserConfig(
     return new BrowserConfig(
         List.of("button", "a[href]", "input[type=\"submit\"]", "input[type=\"button\"]"),
         List.of("fetch", "xhr", "document"),
-        Duration.ofSeconds(15));
+        Duration.ofSeconds(3));
   }
 
   public BrowserConfig withClickableSelectors(List<String> newClickableSelectors) {
