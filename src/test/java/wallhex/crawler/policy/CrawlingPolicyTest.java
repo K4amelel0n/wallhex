@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.graph.StateFingerprint;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
 import wallhex.crawler.model.ElementTarget;
@@ -20,8 +19,7 @@ class CrawlingPolicyTest {
   private static final int MAX_DEPTH = 3;
   private static final int MAX_STATES = 10;
   private static final int MAX_ACTIONS = 20;
-  private static final StateFingerprint HOME =
-      new StateFingerprint("https://example.com/home", Set.of("#menu"));
+  private static final String HOME = "https://example.com/home";
 
   private CrawlingPolicy policy;
 

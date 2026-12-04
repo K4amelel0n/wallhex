@@ -2,22 +2,39 @@ package wallhex.crawler.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import wallhex.crawler.graph.StateFingerprint;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CrawlTaskTest {
 
-  private static final StateFingerprint HOME =
-      new StateFingerprint("https://example.com/home", Set.of("#menu"));
-  private static final StateFingerprint PRODUCTS =
-      new StateFingerprint("https://example.com/products", Set.of("#item"));
+  private static final String HOME = "https://example.com/home";
+  private static final String PRODUCTS = "https://example.com/products";
 
-  private static CrawlTask task(
-      StateFingerprint source, String selector, String identityKey, int depth) {
-    return new CrawlTask(source, new ElementTarget(selector, identityKey, ""), depth);
+  private static CrawlTask task(String pageUrl, String selector, String identityKey, int depth) {
+    return new CrawlTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
+  }
+
+  @Nested
+  class Validation {
+
+    @ParameterizedTest(name = "[{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void shouldRejectBlankPageUrl(String pageUrl) {
+      var action = new ElementTarget("#a", "a", "");
+
+      assertThrows(IllegalArgumentException.class, () -> new CrawlTask(pageUrl, action, 1));
+    }
+
+    @Test
+    void shouldRejectNullAction() {
+      assertThrows(IllegalArgumentException.class, () -> new CrawlTask(HOME, null, 1));
+    }
   }
 
   @Nested
@@ -39,8 +56,8 @@ class CrawlTaskTest {
     }
 
     @Test
-    void shouldDifferBySourceState() {
-      assertNotEquals(task(HOME, "#a", "a", 1).key(), task(PRODUCTS, "#a", "a", 1).key());
+    void shouldIgnorePageUrl() {
+      assertEquals(task(HOME, "#a", "a", 1).key(), task(PRODUCTS, "#a", "a", 1).key());
     }
   }
 }

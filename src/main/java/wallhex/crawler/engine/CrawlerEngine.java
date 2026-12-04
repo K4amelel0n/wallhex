@@ -1,31 +1,42 @@
 package wallhex.crawler.engine;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import wallhex.crawler.graph.ReplayPlan;
-import wallhex.crawler.graph.StateFingerprint;
-import wallhex.crawler.graph.StateGraph;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import wallhex.crawler.event.CrawlEvent;
+import wallhex.crawler.graph.ClientGraph;
+import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CrawlCounters;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlTask;
-import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.ExecutionResult;
+import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.PageRequest;
 import wallhex.crawler.model.TaskRequest;
+import wallhex.crawler.model.TaskStatus;
 import wallhex.crawler.policy.CrawlingPolicy;
 import wallhex.crawler.queue.TaskQueue;
+import wallhex.crawler.util.UrlNormalizer;
 import wallhex.crawler.worker.TaskExecutor;
 
 public class CrawlerEngine {
+
+  private static final Logger log = LoggerFactory.getLogger(CrawlerEngine.class);
 
   private final TaskExecutor executor;
   private final CrawlingPolicy policy;
   private final String rootUrl;
 
-  private StateGraph graph;
+  private ClientGraph graph;
   private TaskQueue queue;
   private List<TaskRequest> requests;
+  private List<PageRequest> pageRequests;
+  private Set<String> pagesWithLoadRequests;
+  private CrawlTask currentTask;
   private int executedTasks;
   private int failedTasks;
   private int reloadsAvoided;
@@ -47,89 +58,118 @@ public class CrawlerEngine {
 
   public CrawlResult crawl() {
     try (executor) {
-      BrowserObservation rootObservation = executor.open(rootUrl);
-      StateFingerprint root = new StateFingerprint(rootObservation);
-
-      graph = new StateGraph(root);
+      graph = new ClientGraph(rootUrl);
       queue = new TaskQueue();
       requests = new ArrayList<>();
+      pageRequests = new ArrayList<>();
+      pagesWithLoadRequests = new HashSet<>();
+      currentTask = null;
       executedTasks = 0;
       failedTasks = 0;
       reloadsAvoided = 0;
 
-      schedule(root, rootObservation, 1);
+      log.info("Opening root {}", rootUrl);
+      BrowserObservation rootObservation = executor.open(rootUrl, this::handle);
 
-      while (!policy.shouldStop(graph.stateCount(), queue.executedCount())) {
+      handle(
+          new CrawlEvent.PageObserved(
+              rootObservation.url(), rootObservation.interactionCandidates()));
+
+      while (!policy.shouldStop(graph.pageCount(), queue.executedCount())) {
         Optional<CrawlTask> next = queue.dequeue();
         if (next.isEmpty()) {
+          log.info("Queue is empty, stopping");
           break;
         }
         process(next.get());
       }
+      if (policy.shouldStop(graph.pageCount(), queue.executedCount())) {
+        log.info(
+            "Policy limit reached (pages={}, actions={}), stopping",
+            graph.pageCount(),
+            queue.executedCount());
+      }
 
       return new CrawlResult(
-          graph, requests, new CrawlCounters(executedTasks, failedTasks, reloadsAvoided));
+          graph,
+          requests,
+          pageRequests,
+          new CrawlCounters(executedTasks, failedTasks, reloadsAvoided));
     }
   }
 
   private void process(CrawlTask task) {
-    ExecutionResult result = executeWithRetry(task);
-    executedTasks++;
+    log.info(
+        "Task #{} depth={} click '{}' ({}) on {}",
+        executedTasks + 1,
+        task.depth(),
+        task.action().expectedText(),
+        task.action().selector(),
+        task.pageUrl());
+    currentTask = task;
+    ReplayPath path = graph.replayPathTo(task.pageUrl(), task.action());
+    executor.execute(task, path, this::handle);
 
-    switch (result) {
-      case ExecutionResult.Failure failure -> {
-        queue.fail(task);
-        failedTasks++;
+    if (queue.statusOf(task).equals(Optional.of(TaskStatus.RUNNING))) {
+      log.warn("  Executor reported no outcome, counting the task as failed");
+      queue.fail(task);
+      executedTasks++;
+      failedTasks++;
+    }
+  }
+
+  private void handle(CrawlEvent event) {
+    switch (event) {
+      case CrawlEvent.PageObserved e -> {
+        log.info("  PAGE {} ({} candidates)", e.url(), e.candidates().size());
+        e.candidates().forEach(candidate -> graph.addComponent(e.url(), candidate));
+        int depth = currentTask == null ? 1 : currentTask.depth() + 1;
+        schedule(e.url(), e.candidates(), depth);
       }
-      case ExecutionResult.Success success -> onSuccess(task, success);
+      case CrawlEvent.ComponentsRevealed e -> {
+        log.info("  REVEALED {} component(s) on {}", e.revealed().size(), e.pageUrl());
+        e.revealed()
+            .forEach(component -> graph.addCausalEdge(e.pageUrl(), e.task().action(), component));
+        schedule(e.pageUrl(), e.revealed(), e.task().depth() + 1);
+      }
+      case CrawlEvent.NavigationOccurred e -> {
+        log.info("  NAVIGATED {} -> {}", e.fromUrl(), e.toUrl());
+        graph.addNavigationEdge(e.task().pageUrl(), e.task().action(), e.toUrl());
+      }
+      case CrawlEvent.RequestsCaptured e -> {
+        log.info("  {} request(s) captured", e.requests().size());
+        e.requests().forEach(request -> requests.add(new TaskRequest(e.task(), request)));
+      }
+      case CrawlEvent.PageRequestsCaptured e -> {
+        if (pagesWithLoadRequests.add(UrlNormalizer.normalizeUrl(e.pageUrl()))) {
+          log.info(
+              "  {} request(s) captured on first load of {}", e.requests().size(), e.pageUrl());
+          e.requests().forEach(request -> pageRequests.add(new PageRequest(e.pageUrl(), request)));
+        }
+      }
+      case CrawlEvent.TaskFinished e -> {
+        queue.complete(e.task());
+        executedTasks++;
+        if (e.reachedWithoutReload()) {
+          reloadsAvoided++;
+        }
+        log.info("  OK reloadWasAvoided={}", e.reachedWithoutReload());
+      }
+      case CrawlEvent.TaskFailed e -> {
+        queue.fail(e.task());
+        executedTasks++;
+        failedTasks++;
+        log.warn("  FAILED [{}] {}", e.error().kind(), e.error().message());
+      }
     }
   }
 
-  private ExecutionResult executeWithRetry(CrawlTask task) {
-    ReplayPlan plan = graph.replayPlan(task.sourceState());
-    ExecutionResult result = executor.execute(task, plan);
-
-    if (!isEntryNotAddressable(result)) {
-      return result;
-    }
-
-    graph.markNotUrlAddressable(plan.startState());
-    ReplayPlan rootPlan = graph.rootReplayPlan(task.sourceState());
-    if (rootPlan.equals(plan)) {
-      return result;
-    }
-    return executor.execute(task, rootPlan);
-  }
-
-  private static boolean isEntryNotAddressable(ExecutionResult result) {
-    return result instanceof ExecutionResult.Failure failure
-        && failure.error().kind() == ErrorKind.ENTRY_NOT_ADDRESSABLE;
-  }
-
-  private void onSuccess(CrawlTask task, ExecutionResult.Success success) {
-    queue.complete(task);
-    if (success.reachedWithoutReload()) {
-      reloadsAvoided++;
-    }
-    success
-        .actionResult()
-        .requests()
-        .forEach(request -> requests.add(new TaskRequest(task, request)));
-
-    BrowserObservation observation = success.observation();
-    StateFingerprint target = new StateFingerprint(observation);
-    boolean isNew = graph.registerTransition(task.sourceState(), task.action(), target);
-    if (isNew) {
-      schedule(target, observation, task.depth() + 1);
-    }
-  }
-
-  private void schedule(StateFingerprint state, BrowserObservation observation, int depth) {
-    if (!policy.isInScope(observation.url())) {
+  private void schedule(String pageUrl, List<ElementTarget> candidates, int depth) {
+    if (!policy.isInScope(pageUrl)) {
       return;
     }
-    observation.interactionCandidates().stream()
-        .map(candidate -> new CrawlTask(state, candidate, depth))
+    candidates.stream()
+        .map(candidate -> new CrawlTask(pageUrl, candidate, depth))
         .filter(policy::canSchedule)
         .forEach(queue::enqueue);
   }

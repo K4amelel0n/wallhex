@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -76,35 +77,23 @@ class CrawlerEngineTest {
   class Discovery {
 
     @Test
-    void shouldDiscoverAtLeastFourStates() {
+    void shouldDiscoverFourPages() {
       var result = crawl(fourStateApp());
 
-      assertEquals(4, result.graph().stateCount());
+      assertEquals(4, result.graph().pageCount());
       assertEquals(3, result.counters().executedTasks());
       assertEquals(0, result.counters().failedTasks());
     }
 
     @Test
-    void shouldRegisterEdgeToKnownState() {
-      var fake =
-          new FakeTaskExecutor()
-              .page("home", "/home", "a", "b")
-              .page("A", "/a", "toB")
-              .page("B", "/home", "d")
-              .page("D", "/home")
-              .link("home", "a", "A")
-              .link("home", "b", "B")
-              .link("A", "toB", "B")
-              .link("B", "d", "D");
+    void shouldRegisterEveryObservedComponent() {
+      var result = crawl(fourStateApp());
 
-      var result = crawl(fake);
-
-      assertEquals(4, result.graph().stateCount());
-      assertEquals(fake.state("B"), result.graph().replayPlan(fake.state("D")).startState());
+      assertEquals(3, result.graph().componentCount());
     }
 
     @Test
-    void shouldNotScheduleTasksOfKnownStateAgain() {
+    void shouldNotScheduleTasksOfKnownPageAgain() {
       var fake =
           new FakeTaskExecutor()
               .page("home", "/home", "a")
@@ -114,19 +103,19 @@ class CrawlerEngineTest {
 
       var result = crawl(fake);
 
-      assertEquals(2, result.graph().stateCount());
+      assertEquals(2, result.graph().pageCount());
       assertEquals(2, result.counters().executedTasks());
       assertEquals(1, fake.executionsOf("home", "a").size());
       assertEquals(1, fake.executionsOf("A", "back").size());
     }
 
     @Test
-    void shouldHandleButtonThatKeepsTheState() {
+    void shouldHandleButtonThatKeepsThePage() {
       var fake = new FakeTaskExecutor().page("home", "/home", "noop");
 
       var result = crawl(fake);
 
-      assertEquals(1, result.graph().stateCount());
+      assertEquals(1, result.graph().pageCount());
       assertEquals(1, result.counters().executedTasks());
     }
 
@@ -145,7 +134,7 @@ class CrawlerEngineTest {
     }
 
     @Test
-    void shouldNotExploreOutOfScopeStates() {
+    void shouldNotExploreOutOfScopePages() {
       var fake =
           new FakeTaskExecutor()
               .page("home", "/home", "a")
@@ -156,8 +145,73 @@ class CrawlerEngineTest {
 
       var result = crawl(fake);
 
-      assertEquals(2, result.graph().stateCount());
+      assertEquals(2, result.graph().pageCount());
       assertEquals(1, result.counters().executedTasks());
+    }
+
+    @Test
+    void shouldRecordNavigationAsReplayStartOfTheNewPage() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "a")
+              .page("A", "/a", "deep")
+              .link("home", "a", "A");
+
+      crawl(fake);
+
+      var deep = fake.executionsOf("A", "deep").get(0);
+      assertEquals(fake.url("A"), deep.path().startUrl());
+      assertTrue(deep.path().actions().isEmpty());
+    }
+  }
+
+  @Nested
+  class RevealedComponents {
+
+    private FakeTaskExecutor menuApp() {
+      return new FakeTaskExecutor()
+          .page("home", "/home", "menu")
+          .reveal("home", "menu", "settings")
+          .reveal("home", "settings", "advanced");
+    }
+
+    @Test
+    void shouldScheduleRevealedComponents() {
+      var fake = menuApp();
+
+      var result = crawl(fake);
+
+      assertEquals(3, result.counters().executedTasks());
+      assertEquals(1, fake.executionsOf("home", "settings").size());
+    }
+
+    @Test
+    void shouldReplayCausalChainForRevealedComponent() {
+      var fake = menuApp();
+
+      crawl(fake);
+
+      var advanced = fake.executionsOf("home", "advanced").get(0);
+      assertEquals(
+          List.of("menu", "settings"),
+          advanced.path().actions().stream().map(action -> action.identityKey()).toList());
+    }
+
+    @Test
+    void shouldGiveRevealedComponentsDepthOfCausePlusOne() {
+      var fake = menuApp();
+
+      crawl(fake);
+
+      assertEquals(2, fake.executionsOf("home", "settings").get(0).task().depth());
+      assertEquals(3, fake.executionsOf("home", "advanced").get(0).task().depth());
+    }
+
+    @Test
+    void shouldRespectMaxDepthForRevealedComponents() {
+      var result = crawl(menuApp(), limits(2, 50, 200));
+
+      assertEquals(2, result.counters().executedTasks());
     }
   }
 
@@ -206,12 +260,12 @@ class CrawlerEngineTest {
 
       assertEquals(3, result.counters().executedTasks());
       assertEquals(1, result.counters().failedTasks());
-      assertEquals(3, result.graph().stateCount());
+      assertEquals(3, result.graph().pageCount());
     }
 
     @Test
-    void shouldNotRetryOtherErrorKinds() {
-      var fake = fourStateApp().fail("home", "a", ErrorKind.CLICK_TIMEOUT);
+    void shouldNotRetryAnyErrorKind() {
+      var fake = fourStateApp().fail("home", "a", ErrorKind.PREREQUISITE_FAILED);
 
       crawl(fake);
 
@@ -220,51 +274,64 @@ class CrawlerEngineTest {
   }
 
   @Nested
-  class EntryNotAddressable {
+  class PageRequests {
 
-    private FakeTaskExecutor app() {
+    private FakeTaskExecutor reloadingApp() {
       return new FakeTaskExecutor()
-          .page("home", "/home", "open")
-          .page("M", "/m", "deep")
-          .page("D", "/d")
-          .link("home", "open", "M")
-          .link("M", "deep", "D");
+          .page("home", "/home", "toAbout")
+          .page("about", "/about", "bad", "good", "bad2", "good2")
+          .link("home", "toAbout", "about")
+          .fail("about", "bad", ErrorKind.CLICK_TIMEOUT)
+          .fail("about", "bad2", ErrorKind.CLICK_TIMEOUT)
+          .loadRequest("home", "/api/boot")
+          .loadRequest("about", "/api/about");
     }
 
     @Test
-    void shouldRetryOnceWithPlanFromRoot() {
-      var fake = app().rejectEntry("M");
+    void shouldKeepRequestsOfTheFirstLoadOfEachPage() {
+      var result = crawl(reloadingApp());
 
-      var result = crawl(fake);
-
-      var attempts = fake.executionsOf("M", "deep");
-      assertEquals(2, attempts.size());
-      assertEquals(fake.state("M"), attempts.get(0).plan().startState());
-      assertEquals(fake.state("home"), attempts.get(1).plan().startState());
-      assertEquals(1, attempts.get(1).plan().actions().size());
-      assertEquals(0, result.counters().failedTasks());
-      assertEquals(3, result.graph().stateCount());
+      assertEquals(
+          List.of("https://example.com/api/boot", "https://example.com/api/about"),
+          result.pageRequests().stream().map(entry -> entry.request().url()).toList());
     }
 
     @Test
-    void shouldFailTaskWhenRetryFailsToo() {
-      var fake = app().fail("M", "deep", ErrorKind.ENTRY_NOT_ADDRESSABLE);
+    void shouldIgnoreRequestsOfLaterLoadsOfTheSamePage() {
+      var fake = reloadingApp();
 
       var result = crawl(fake);
 
-      assertEquals(2, fake.executionsOf("M", "deep").size());
-      assertEquals(1, result.counters().failedTasks());
-      assertEquals(2, result.graph().stateCount());
+      assertEquals(
+          1,
+          result.pageRequests().stream()
+              .filter(entry -> entry.request().url().endsWith("/api/about"))
+              .count());
     }
 
     @Test
-    void shouldNotRetryWhenPlanDoesNotChange() {
-      var fake = app().rejectEntry("home");
+    void shouldRecordThePageUrlOfEachRequest() {
+      var fake = reloadingApp();
 
       var result = crawl(fake);
 
-      assertEquals(1, fake.executionsOf("home", "open").size());
-      assertEquals(1, result.counters().failedTasks());
+      assertEquals(
+          List.of(fake.url("home"), fake.url("about")),
+          result.pageRequests().stream().map(entry -> entry.pageUrl()).toList());
+    }
+  }
+
+  @Nested
+  class MissingOutcome {
+
+    @Test
+    void shouldCountTaskAsFailedWhenExecutorEmitsNothing() {
+      var fake = fourStateApp().silent();
+
+      var result = crawl(fake);
+
+      assertEquals(3, result.counters().executedTasks());
+      assertEquals(3, result.counters().failedTasks());
     }
   }
 
@@ -306,7 +373,7 @@ class CrawlerEngineTest {
     void shouldStopAtMaxDepth() {
       var result = crawl(chain(), limits(2, 50, 200));
 
-      assertEquals(3, result.graph().stateCount());
+      assertEquals(3, result.graph().pageCount());
       assertEquals(2, result.counters().executedTasks());
     }
 
@@ -314,7 +381,7 @@ class CrawlerEngineTest {
     void shouldStopAtMaxStates() {
       var result = crawl(fourStateApp(), limits(5, 2, 200));
 
-      assertEquals(2, result.graph().stateCount());
+      assertEquals(2, result.graph().pageCount());
       assertEquals(1, result.counters().executedTasks());
     }
 
@@ -359,7 +426,7 @@ class CrawlerEngineTest {
 
       var result = crawl(fake);
 
-      assertEquals(1, result.graph().stateCount());
+      assertEquals(1, result.graph().pageCount());
       assertTrue(result.requests().isEmpty());
       assertTrue(fake.executions.isEmpty());
     }

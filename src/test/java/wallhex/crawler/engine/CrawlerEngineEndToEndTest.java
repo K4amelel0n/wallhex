@@ -16,13 +16,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.browser.PlaywrightBrowser;
-import wallhex.crawler.graph.ReplayPlan;
+import wallhex.crawler.event.CrawlListener;
+import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
-import wallhex.crawler.model.ExecutionResult;
 import wallhex.crawler.model.TaskRequest;
 import wallhex.crawler.policy.CrawlingPolicy;
 import wallhex.crawler.worker.CrawlerWorker;
@@ -50,6 +50,7 @@ class CrawlerEngineEndToEndTest {
           <a href="/products">Products</a>
           <button id="load" onclick="fetch('/api/items')">Load</button>
           <button id="menu" onclick="addButton('settings', 'Settings', function () { fetch('/api/settings'); })">Open menu</button>
+          <script>fetch('/api/boot');</script>
           """;
 
   private static final String PRODUCTS_PAGE =
@@ -59,8 +60,20 @@ class CrawlerEngineEndToEndTest {
           <button id="expand" onclick="addButton('buy', 'Buy', function () { fetch('/api/buy', {method: 'POST', body: 'id=1'}); })">Expand</button>
           """;
 
+  private static final String LIST_PAGE =
+      """
+      <ul id="items"><li>Item 1</li></ul>
+      <button id="next" onclick="
+        fetch('/api/next');
+        document.getElementById('items').innerHTML = '<li>Item 2</li>';
+        document.getElementById('prev').style.display = 'inline';">Next page</button>
+      <button id="prev" style="display: none" onclick="
+        fetch('/api/prev');
+        document.getElementById('items').innerHTML = '<li>Item 1</li>';">Previous page</button>
+      """;
+
   private HttpServer server;
-  private List<ReplayPlan> plans;
+  private List<ReplayPath> plans;
   private CrawlerWorker worker;
 
   @BeforeEach
@@ -73,6 +86,8 @@ class CrawlerEngineEndToEndTest {
           String path = exchange.getRequestURI().getPath();
           if (path.startsWith("/api/")) {
             respond(exchange, "application/json", "[]");
+          } else if (path.equals("/list")) {
+            respond(exchange, "text/html", LIST_PAGE);
           } else if (path.equals("/products")) {
             respond(exchange, "text/html", PRODUCTS_PAGE);
           } else {
@@ -106,24 +121,28 @@ class CrawlerEngineEndToEndTest {
   }
 
   private CrawlResult crawl() {
+    return crawl(baseUrl());
+  }
+
+  private CrawlResult crawl(String rootUrl) {
     TaskExecutor recording =
         new TaskExecutor() {
           @Override
-          public BrowserObservation open(String url) {
-            return worker.open(url);
+          public BrowserObservation open(String url, CrawlListener listener) {
+            return worker.open(url, listener);
           }
 
           @Override
-          public ExecutionResult execute(CrawlTask task, ReplayPlan plan) {
-            plans.add(plan);
-            return worker.execute(task, plan);
+          public void execute(CrawlTask task, ReplayPath path, CrawlListener listener) {
+            plans.add(path);
+            worker.execute(task, path, listener);
           }
 
           @Override
           public void close() {}
         };
-    var policy = new CrawlingPolicy(CrawlingConfig.forRoot(baseUrl()));
-    return new CrawlerEngine(recording, policy, baseUrl()).crawl();
+    var policy = new CrawlingPolicy(CrawlingConfig.forRoot(rootUrl));
+    return new CrawlerEngine(recording, policy, rootUrl).crawl();
   }
 
   private static boolean captured(CrawlResult result, String path, String actionText) {
@@ -134,12 +153,29 @@ class CrawlerEngineEndToEndTest {
   }
 
   @Test
-  void shouldDiscoverApplicationStatesWithoutEndlessReenqueueing() {
+  void shouldDiscoverApplicationPagesWithoutEndlessReenqueueing() {
     var result = crawl();
 
-    assertEquals(4, result.graph().stateCount());
-    assertEquals(12, result.counters().executedTasks());
+    assertEquals(2, result.graph().pageCount());
+    assertEquals(7, result.counters().executedTasks());
     assertEquals(0, result.counters().failedTasks());
+  }
+
+  @Test
+  void shouldCollectRequestsOfEachFirstPageLoadOnlyOnce() {
+    var result = crawl();
+
+    long bootRequests =
+        result.pageRequests().stream()
+            .filter(entry -> entry.request().url().endsWith("/api/boot"))
+            .count();
+    assertEquals(1, bootRequests);
+    assertTrue(
+        result.pageRequests().stream()
+            .anyMatch(
+                entry ->
+                    entry.pageUrl().endsWith("/products")
+                        && entry.request().url().endsWith("/products")));
   }
 
   @Test
@@ -158,7 +194,7 @@ class CrawlerEngineEndToEndTest {
   }
 
   @Test
-  void shouldReplayMultiStepStateFromRoot() {
+  void shouldReplayPrerequisiteClickFromRoot() {
     crawl();
 
     assertTrue(
@@ -171,7 +207,7 @@ class CrawlerEngineEndToEndTest {
   }
 
   @Test
-  void shouldReplayStateBehindUrlChangeFromThatUrl() {
+  void shouldReplayTaskBehindUrlChangeFromThatUrl() {
     crawl();
 
     assertTrue(
@@ -184,9 +220,39 @@ class CrawlerEngineEndToEndTest {
   }
 
   @Test
-  void shouldAvoidReloadsWhenSourceStateIsCurrent() {
+  void shouldAvoidReloadsWhenPageIsUnchanged() {
     var result = crawl();
 
     assertTrue(result.counters().reloadsAvoided() > 0);
+  }
+
+  @Test
+  void shouldTerminateOnPaginationAndClickEachButtonOnce() {
+    var result = crawl(baseUrl() + "list");
+
+    assertEquals(1, result.graph().pageCount());
+    assertEquals(2, result.counters().executedTasks());
+    assertEquals(0, result.counters().failedTasks());
+    assertEquals(1, capturedCount(result, "/api/next", "Next page"));
+    assertEquals(1, capturedCount(result, "/api/prev", "Previous page"));
+  }
+
+  @Test
+  void shouldReachPreviousPageThroughNextPage() {
+    crawl(baseUrl() + "list");
+
+    assertTrue(
+        plans.stream()
+            .anyMatch(
+                path ->
+                    path.actions().size() == 1
+                        && path.actions().get(0).expectedText().equals("Next page")));
+  }
+
+  private static long capturedCount(CrawlResult result, String path, String actionText) {
+    return result.requests().stream()
+        .filter(entry -> entry.request().url().endsWith(path))
+        .filter(entry -> entry.task().action().expectedText().equals(actionText))
+        .count();
   }
 }
