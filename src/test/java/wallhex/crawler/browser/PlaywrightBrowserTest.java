@@ -2,6 +2,7 @@ package wallhex.crawler.browser;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -95,6 +96,66 @@ public class PlaywrightBrowserTest {
 
       try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
         assertDoesNotThrow(() -> browser.navigate("data:text/html,Hello"));
+      }
+    }
+
+    @Test
+    void shouldPressEscapeAfterNavigationToCloseDialogs() {
+      String html =
+          """
+          <div id="dialog" role="dialog">Welcome</div>
+          <script>
+            document.addEventListener('keydown', function (event) {
+              if (event.key === 'Escape') document.getElementById('dialog').remove();
+            });
+          </script>
+          """;
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(htmlUrl(html));
+
+        assertFalse(browser.observe().dom().contains("id=\"dialog\""));
+      }
+    }
+
+    @Test
+    void shouldReloadWhenNavigatingToCurrentUrl() {
+      String url =
+          htmlUrl(
+                  """
+                  <button id="add"
+                          onclick="document.body.insertAdjacentHTML('beforeend', '<p id=added>x</p>')">Add</button>
+                  """)
+              + "#/";
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(url);
+        browser.click(new ElementTarget("button[id=\"add\"]", "add", "Add"));
+        assertTrue(browser.observe().dom().contains("id=\"added\""));
+
+        browser.navigate(url);
+
+        assertFalse(browser.observe().dom().contains("id=\"added\""));
+      }
+    }
+
+    @Test
+    void shouldReloadWhenOnlyTheFragmentDiffers() {
+      String page =
+          htmlUrl(
+              """
+              <button id="add"
+                      onclick="document.body.insertAdjacentHTML('beforeend', '<p id=added>x</p>')">Add</button>
+              """);
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(page + "#/other");
+        browser.click(new ElementTarget("button[id=\"add\"]", "add", "Add"));
+        assertTrue(browser.observe().dom().contains("id=\"added\""));
+
+        browser.navigate(page + "#/");
+
+        assertFalse(browser.observe().dom().contains("id=\"added\""));
       }
     }
   }
@@ -578,6 +639,9 @@ public class PlaywrightBrowserTest {
         assertEquals("#target", ex.selector());
         assertEquals(timeout, ex.timeout());
         assertInstanceOf(TimeoutError.class, ex.getCause());
+        assertTrue(
+            ex.getMessage().contains("intercepts pointer events"),
+            "message should include the call log, was: " + ex.getMessage());
         assertTrue(
             elapsed.compareTo(Duration.ofSeconds(5)) < 0,
             "click took " + elapsed.toMillis() + " ms, expected the configured short timeout");

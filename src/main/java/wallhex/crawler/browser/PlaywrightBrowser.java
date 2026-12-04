@@ -79,7 +79,22 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   public ActionResult navigate(String url) {
-    return new ActionResult(networkMonitor.captureRequests(page, () -> page.navigate(url)));
+    if (isSameDocument(page.url(), url)) {
+      page.navigate("about:blank");
+    }
+    ActionResult result =
+        new ActionResult(networkMonitor.captureRequests(page, () -> page.navigate(url)));
+    page.keyboard().press("Escape");
+    return result;
+  }
+
+  private static boolean isSameDocument(String currentUrl, String targetUrl) {
+    return withoutFragment(currentUrl).equals(withoutFragment(targetUrl));
+  }
+
+  private static String withoutFragment(String url) {
+    int hash = url.indexOf('#');
+    return hash < 0 ? url : url.substring(0, hash);
   }
 
   public BrowserObservation observe() {
