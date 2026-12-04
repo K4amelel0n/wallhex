@@ -184,7 +184,8 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   private void requireTextMatches(String actual, String expected) {
-    if (!Objects.equals(actual, expected))
+    if (!Objects.equals(
+        ElementIdentity.normalizeName(actual), ElementIdentity.normalizeName(expected)))
       throw TargetNotClickableException.textMismatch(actual, expected);
   }
 

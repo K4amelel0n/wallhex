@@ -492,6 +492,26 @@ public class PlaywrightBrowserTest {
     }
 
     @Test
+    void shouldClickWhenOnlyNumberInNameChanged() {
+      String html =
+          """
+          <button onclick="this.textContent = 'Your Basket ' + (parseInt(this.textContent.split(' ')[2]) + 1)">Your Basket 0</button>
+          """;
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser(buttonsOnly())) {
+        browser.navigate(htmlUrl(html));
+        ElementTarget before = browser.observe().interactionCandidates().getFirst();
+
+        browser.click(before);
+        ElementTarget after = browser.observe().interactionCandidates().getFirst();
+
+        assertEquals("Your Basket 1", after.expectedText());
+        assertEquals(before.identityKey(), after.identityKey());
+        assertDoesNotThrow(() -> browser.click(before));
+      }
+    }
+
+    @Test
     void shouldClickObservedElementWithoutId() {
 
       String html =
