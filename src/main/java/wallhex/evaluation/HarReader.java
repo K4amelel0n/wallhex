@@ -4,7 +4,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.StringJoiner;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,9 +32,24 @@ public final class HarReader {
       }
       requests.add(
           new CapturedRequest(
-              url, method, bodyOf(request.path("postData")), UNKNOWN_RESOURCE_TYPE));
+              url,
+              method,
+              bodyOf(request.path("postData")),
+              UNKNOWN_RESOURCE_TYPE,
+              headersOf(request.path("headers"))));
     }
     return requests;
+  }
+
+  private static Map<String, String> headersOf(JsonNode headers) {
+    Map<String, String> result = new LinkedHashMap<>();
+    for (JsonNode header : headers) {
+      String name = header.path("name").asString("").toLowerCase(Locale.ROOT);
+      if (!name.isBlank()) {
+        result.merge(name, header.path("value").asString(""), (a, b) -> a + ", " + b);
+      }
+    }
+    return result;
   }
 
   private static String bodyOf(JsonNode postData) {

@@ -616,7 +616,8 @@ public class PlaywrightBrowserTest {
 
         assertEquals(
             List.of(new CapturedRequest(serverUrl(server) + "api/items", "POST", "q=1", "fetch")),
-            result.requests());
+            withoutHeaders(result.requests()));
+        assertTrue(result.requests().getFirst().headers().containsKey("content-type"));
       } finally {
         server.stop(0);
       }
@@ -716,7 +717,8 @@ public class PlaywrightBrowserTest {
         assertEquals(nextUrl, observation.url());
         assertTrue(observation.dom().contains(NEXT_PAGE));
         assertEquals(
-            List.of(new CapturedRequest(nextUrl, "GET", null, "document")), result.requests());
+            List.of(new CapturedRequest(nextUrl, "GET", null, "document")),
+            withoutHeaders(result.requests()));
       } finally {
         server.stop(0);
       }
@@ -768,6 +770,12 @@ public class PlaywrightBrowserTest {
         Arguments.of("links only", List.of("a[href]"), List.of("Dalej")),
         Arguments.of(
             "buttons and links", List.of("button", "a[href]"), List.of("Zaloguj się", "Dalej")));
+  }
+
+  private static List<CapturedRequest> withoutHeaders(List<CapturedRequest> requests) {
+    return requests.stream()
+        .map(r -> new CapturedRequest(r.url(), r.method(), r.body(), r.resourceType()))
+        .toList();
   }
 
   private BrowserConfig buttonsOnly() {

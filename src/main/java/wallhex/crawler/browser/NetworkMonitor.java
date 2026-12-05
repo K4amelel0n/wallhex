@@ -1,6 +1,7 @@
 package wallhex.crawler.browser;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Request;
 import java.net.URI;
 import java.time.Duration;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -21,7 +23,7 @@ class NetworkMonitor {
   private final List<String> requestResourceTypes;
   private final List<String> ignoredResourceTypes = List.of("websocket", "eventsource");
   private final Set<Request> requests = new HashSet<>();
-  private final List<CapturedRequest> requestsBuffer = new ArrayList<>();
+  private final List<Request> requestsBuffer = new ArrayList<>();
   private long lastActivityNanos = System.nanoTime();
 
   private final long stepMs;
@@ -73,7 +75,7 @@ class NetworkMonitor {
       logInFlightAtCap();
     }
 
-    return requestsBuffer.stream().toList();
+    return List.copyOf(requestsBuffer).stream().map(NetworkMonitor::toCapturedRequest).toList();
   }
 
   public void forgetInFlight() {
@@ -109,7 +111,7 @@ class NetworkMonitor {
       lastActivityNanos = System.nanoTime();
     }
     if (this.requestResourceTypes.contains(request.resourceType())) {
-      requestsBuffer.add(toCapturedRequest(request));
+      requestsBuffer.add(request);
     }
   }
 
@@ -141,6 +143,18 @@ class NetworkMonitor {
 
   private static CapturedRequest toCapturedRequest(Request request) {
     return new CapturedRequest(
-        request.url(), request.method(), request.postData(), request.resourceType());
+        request.url(),
+        request.method(),
+        request.postData(),
+        request.resourceType(),
+        headersOf(request));
+  }
+
+  private static Map<String, String> headersOf(Request request) {
+    try {
+      return request.allHeaders();
+    } catch (PlaywrightException e) {
+      return request.headers();
+    }
   }
 }
