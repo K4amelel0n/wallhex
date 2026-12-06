@@ -16,7 +16,7 @@ public record CrawlingConfig(
   public static final int DEFAULT_MAX_STATES = 200;
   public static final int DEFAULT_MAX_ACTIONS = 200;
   public static final List<String> DEFAULT_EXCLUDED_KEYWORDS =
-      List.of("logout", "sign out", "delete", "remove", "reset", "wyloguj", "usuń");
+      List.of("logout", "sign out", "delete", "remove", "wyloguj", "usuń");
 
   public CrawlingConfig {
     if (maxDepth < 0) {
