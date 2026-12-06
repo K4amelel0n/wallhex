@@ -1,0 +1,409 @@
+- node: Sites
+  children:
+  - node: http://juice-shop:3000
+    url: http://juice-shop:3000
+    method: GET
+    children:
+    - node: GET:/
+      url: http://juice-shop:3000/
+      method: GET
+      responseLength: 10453
+      statusCode: 200
+    - node: GET:about.component-CqdnxQ-q.js
+      url: http://juice-shop:3000/about.component-CqdnxQ-q.js
+      method: GET
+      responseLength: 91213
+      statusCode: 200
+    - node: api
+      url: http://juice-shop:3000/api
+      method: GET
+      children:
+      - node: Challenges
+        url: http://juice-shop:3000/api/Challenges
+        method: GET
+        children:
+        - node: GET:/(name)
+          url: http://juice-shop:3000/api/Challenges/?name=Score%20Board
+          method: GET
+          responseLength: 863
+          statusCode: 200
+        - node: GET:/(sort)
+          url: http://juice-shop:3000/api/Challenges/?sort=name
+          method: GET
+          responseLength: 68159
+          statusCode: 200
+      - node: Hints
+        url: http://juice-shop:3000/api/Hints
+        method: GET
+        children:
+        - node: GET:/
+          url: http://juice-shop:3000/api/Hints/
+          method: GET
+          responseLength: 98161
+          statusCode: 200
+      - node: Quantitys
+        url: http://juice-shop:3000/api/Quantitys
+        method: GET
+        children:
+        - node: GET:/
+          url: http://juice-shop:3000/api/Quantitys/
+          method: GET
+          responseLength: 8018
+          statusCode: 200
+      - node: SecurityQuestions
+        url: http://juice-shop:3000/api/SecurityQuestions
+        method: GET
+        children:
+        - node: GET:/
+          url: http://juice-shop:3000/api/SecurityQuestions/
+          method: GET
+          responseLength: 2323
+          statusCode: 200
+    - node: assets
+      url: http://juice-shop:3000/assets
+      method: GET
+      children:
+      - node: i18n
+        url: http://juice-shop:3000/assets/i18n
+        method: GET
+        children:
+        - node: GET:en.json
+          url: http://juice-shop:3000/assets/i18n/en.json
+          method: GET
+          responseLength: 36095
+          statusCode: 200
+      - node: public
+        url: http://juice-shop:3000/assets/public
+        method: GET
+        children:
+        - node: GET:favicon_js.ico
+          url: http://juice-shop:3000/assets/public/favicon_js.ico
+          method: GET
+          responseLength: 15544
+          statusCode: 200
+        - node: images
+          url: http://juice-shop:3000/assets/public/images
+          method: GET
+          children:
+          - node: GET:JuiceShop_Logo.png
+            url: http://juice-shop:3000/assets/public/images/JuiceShop_Logo.png
+            method: GET
+            responseLength: 29073
+            statusCode: 200
+          - node: GET:chatbotAvatar.png
+            url: http://juice-shop:3000/assets/public/images/chatbotAvatar.png
+            method: GET
+            responseLength: 6188
+            statusCode: 200
+          - node: products
+            url: http://juice-shop:3000/assets/public/images/products
+            method: GET
+            children:
+            - node: GET:apple_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/apple_juice-1x.avif
+              method: GET
+              responseLength: 5358
+              statusCode: 200
+            - node: GET:apple_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/apple_juice.jpg
+              method: GET
+              responseLength: 12469
+              statusCode: 200
+            - node: GET:apple_pressings-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/apple_pressings-1x.avif
+              method: GET
+              responseLength: 11950
+              statusCode: 200
+            - node: GET:apple_pressings.jpg
+              url: http://juice-shop:3000/assets/public/images/products/apple_pressings.jpg
+              method: GET
+              responseLength: 16497
+              statusCode: 200
+            - node: GET:artwork2-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/artwork2-1x.avif
+              method: GET
+              responseLength: 14475
+              statusCode: 200
+            - node: GET:artwork2.jpg
+              url: http://juice-shop:3000/assets/public/images/products/artwork2.jpg
+              method: GET
+              responseLength: 25459
+              statusCode: 200
+            - node: GET:banana_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/banana_juice-1x.avif
+              method: GET
+              responseLength: 6143
+              statusCode: 200
+            - node: GET:banana_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/banana_juice.jpg
+              method: GET
+              responseLength: 14485
+              statusCode: 200
+            - node: GET:basil_smoothie-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/basil_smoothie-1x.avif
+              method: GET
+              responseLength: 7241
+              statusCode: 200
+            - node: GET:basil_smoothie.jpg
+              url: http://juice-shop:3000/assets/public/images/products/basil_smoothie.jpg
+              method: GET
+              responseLength: 15351
+              statusCode: 200
+            - node: GET:berry_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/berry_juice-1x.avif
+              method: GET
+              responseLength: 8407
+              statusCode: 200
+            - node: GET:berry_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/berry_juice.jpg
+              method: GET
+              responseLength: 17503
+              statusCode: 200
+            - node: GET:braga-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/braga-1x.avif
+              method: GET
+              responseLength: 10213
+              statusCode: 200
+            - node: GET:braga.jpg
+              url: http://juice-shop:3000/assets/public/images/products/braga.jpg
+              method: GET
+              responseLength: 15628
+              statusCode: 200
+            - node: GET:carrot_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/carrot_juice-1x.avif
+              method: GET
+              responseLength: 5968
+              statusCode: 200
+            - node: GET:carrot_juice.jpeg
+              url: http://juice-shop:3000/assets/public/images/products/carrot_juice.jpeg
+              method: GET
+              responseLength: 13461
+              statusCode: 200
+            - node: GET:dragonfruit_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/dragonfruit_juice-1x.avif
+              method: GET
+              responseLength: 8024
+              statusCode: 200
+            - node: GET:dragonfruit_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/dragonfruit_juice.jpg
+              method: GET
+              responseLength: 16364
+              statusCode: 200
+            - node: GET:eggfruit_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/eggfruit_juice-1x.avif
+              method: GET
+              responseLength: 5660
+              statusCode: 200
+            - node: GET:eggfruit_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/eggfruit_juice.jpg
+              method: GET
+              responseLength: 14107
+              statusCode: 200
+            - node: GET:elderflower_cordial-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/elderflower_cordial-1x.avif
+              method: GET
+              responseLength: 14240
+              statusCode: 200
+            - node: GET:elderflower_cordial.jpg
+              url: http://juice-shop:3000/assets/public/images/products/elderflower_cordial.jpg
+              method: GET
+              responseLength: 19123
+              statusCode: 200
+            - node: GET:fruit_press-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/fruit_press-1x.avif
+              method: GET
+              responseLength: 5511
+              statusCode: 200
+            - node: GET:fruit_press.jpg
+              url: http://juice-shop:3000/assets/public/images/products/fruit_press.jpg
+              method: GET
+              responseLength: 12167
+              statusCode: 200
+            - node: GET:grape_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/grape_juice-1x.avif
+              method: GET
+              responseLength: 6964
+              statusCode: 200
+            - node: GET:grape_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/grape_juice.jpg
+              method: GET
+              responseLength: 13484
+              statusCode: 200
+            - node: GET:green_smoothie-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/green_smoothie-1x.avif
+              method: GET
+              responseLength: 4992
+              statusCode: 200
+            - node: GET:green_smoothie.jpg
+              url: http://juice-shop:3000/assets/public/images/products/green_smoothie.jpg
+              method: GET
+              responseLength: 12900
+              statusCode: 200
+            - node: GET:lemon_juice-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/lemon_juice-1x.avif
+              method: GET
+              responseLength: 4843
+              statusCode: 200
+            - node: GET:lemon_juice.jpg
+              url: http://juice-shop:3000/assets/public/images/products/lemon_juice.jpg
+              method: GET
+              responseLength: 11452
+              statusCode: 200
+            - node: GET:no-results.png
+              url: http://juice-shop:3000/assets/public/images/products/no-results.png
+              method: GET
+              responseLength: 11378
+              statusCode: 200
+            - node: GET:permafrost-1x.avif
+              url: http://juice-shop:3000/assets/public/images/products/permafrost-1x.avif
+              method: GET
+              responseLength: 52085
+              statusCode: 200
+            - node: GET:permafrost.jpg
+              url: http://juice-shop:3000/assets/public/images/products/permafrost.jpg
+              method: GET
+              responseLength: 38609
+              statusCode: 200
+    - node: GET:chunk-1qQQGal7.js
+      url: http://juice-shop:3000/chunk-1qQQGal7.js
+      method: GET
+      responseLength: 149414
+      statusCode: 200
+    - node: GET:chunk-Cv2YgWUq.js
+      url: http://juice-shop:3000/chunk-Cv2YgWUq.js
+      method: GET
+      responseLength: 368106
+      statusCode: 200
+    - node: GET:chunk-DBPdFzgj.js
+      url: http://juice-shop:3000/chunk-DBPdFzgj.js
+      method: GET
+      responseLength: 2939
+      statusCode: 200
+    - node: GET:main.js
+      url: http://juice-shop:3000/main.js
+      method: GET
+      responseLength: 1243120
+      statusCode: 200
+    - node: media
+      url: http://juice-shop:3000/media
+      method: GET
+      children:
+      - node: GET:font-mfizz-4UOGIENA.woff
+        url: http://juice-shop:3000/media/font-mfizz-4UOGIENA.woff
+        method: GET
+        responseLength: 41336
+        statusCode: 200
+      - node: GET:material-icons-LEZCGFVT.woff2
+        url: http://juice-shop:3000/media/material-icons-LEZCGFVT.woff2
+        method: GET
+        responseLength: 128787
+        statusCode: 200
+    - node: GET:polyfills.js
+      url: http://juice-shop:3000/polyfills.js
+      method: GET
+      responseLength: 35068
+      statusCode: 200
+    - node: GET:redirect(to)
+      url: http://juice-shop:3000/redirect?to=https://github.com/juice-shop/juice-shop
+      method: GET
+      responseLength: 469
+      statusCode: 302
+    - node: rest
+      url: http://juice-shop:3000/rest
+      method: GET
+      children:
+      - node: admin
+        url: http://juice-shop:3000/rest/admin
+        method: GET
+        children:
+        - node: GET:application-configuration
+          url: http://juice-shop:3000/rest/admin/application-configuration
+          method: GET
+          responseLength: 36545
+          statusCode: 200
+        - node: GET:application-version
+          url: http://juice-shop:3000/rest/admin/application-version
+          method: GET
+          responseLength: 406
+          statusCode: 200
+      - node: captcha
+        url: http://juice-shop:3000/rest/captcha
+        method: GET
+        children:
+        - node: GET:/
+          url: http://juice-shop:3000/rest/captcha/
+          method: GET
+          responseLength: 433
+          statusCode: 200
+      - node: GET:languages
+        url: http://juice-shop:3000/rest/languages
+        method: GET
+        responseLength: 4743
+        statusCode: 200
+      - node: memories
+        url: http://juice-shop:3000/rest/memories
+        method: GET
+        children:
+        - node: GET:/
+          url: http://juice-shop:3000/rest/memories/
+          method: GET
+          responseLength: 6573
+          statusCode: 200
+      - node: products
+        url: http://juice-shop:3000/rest/products
+        method: GET
+        children:
+        - node: GET:search(q)
+          url: http://juice-shop:3000/rest/products/search?q=
+          method: GET
+          responseLength: 27354
+          statusCode: 200
+      - node: user
+        url: http://juice-shop:3000/rest/user
+        method: GET
+        children:
+        - node: GET:whoami(fields)
+          url: "http://juice-shop:3000/rest/user/whoami?fields=id,email"
+          method: GET
+          responseLength: 396
+          statusCode: 200
+    - node: GET:rolldown-runtime-BoHGiXSq.js
+      url: http://juice-shop:3000/rolldown-runtime-BoHGiXSq.js
+      method: GET
+      responseLength: 729
+      statusCode: 200
+    - node: GET:scripts.js
+      url: http://juice-shop:3000/scripts.js
+      method: GET
+      responseLength: 21183
+      statusCode: 200
+    - node: socket.io
+      url: http://juice-shop:3000/socket.io
+      method: GET
+      children:
+      - node: "GET:/(EIO,sid,t,transport)"
+        url: http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=112caagu&sid=mhOx8MAaDTpi6uvcAAAC
+        method: GET
+        responseLength: 257
+        statusCode: 200
+      - node: "POST:/(EIO,sid,t,transport)(40)"
+        url: http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=112bdoyl&sid=mhOx8MAaDTpi6uvcAAAC
+        method: POST
+        responseLength: 242
+        statusCode: 200
+        data: 40=
+      - node: "GET:/(EIO,sid,transport)"
+        url: http://juice-shop:3000/socket.io/?EIO=4&transport=websocket&sid=mhOx8MAaDTpi6uvcAAAC
+        method: GET
+        responseLength: 197
+        statusCode: 101
+      - node: "GET:/(EIO,t,transport)"
+        url: http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=11295a29
+        method: GET
+        responseLength: 376
+        statusCode: 200
+    - node: GET:styles.css
+      url: http://juice-shop:3000/styles.css
+      method: GET
+      responseLength: 157999
+      statusCode: 200
