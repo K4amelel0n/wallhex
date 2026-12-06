@@ -4,7 +4,7 @@ services:
   juice-shop:
     image: bkimminich/juice-shop
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${JUICE_SHOP_PORT:-3000}:3000"
 
   dvwa:
     image: ghcr.io/digininja/dvwa:latest

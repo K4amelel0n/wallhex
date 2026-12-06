@@ -18,10 +18,10 @@ public class App {
 
   private static final Logger log = LoggerFactory.getLogger(App.class);
 
-  private static final String DEFAULT_ROOT_URL = "http://localhost:3000";
+  private static final String DEFAULT_ROOT_URL = "http://localhost:3001";
   private static final String DEFAULT_REQUESTS_FILE = "evaluation/results/wallhex-requests.json";
 
-  public static void main(String[] args) {
+  static void main(String[] args) {
     String rootUrl = args.length > 0 ? args[0] : DEFAULT_ROOT_URL;
     Path requestsFile = Path.of(args.length > 1 ? args[1] : DEFAULT_REQUESTS_FILE);
     log.info("Crawling {}", rootUrl);
