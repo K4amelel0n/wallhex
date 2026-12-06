@@ -10,10 +10,13 @@ import wallhex.crawler.event.CrawlListener;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
 import wallhex.crawler.model.ExecutionError;
+import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.model.SubmitTask;
 import wallhex.crawler.worker.TaskExecutor;
 
 class FakeTaskExecutor implements TaskExecutor {
@@ -31,6 +34,8 @@ class FakeTaskExecutor implements TaskExecutor {
   private final Map<String, List<CapturedRequest>> requests = new HashMap<>();
   private final Map<String, List<CapturedRequest>> loadRequests = new HashMap<>();
   private final Map<String, ErrorKind> failures = new HashMap<>();
+  private final Map<String, List<FormTarget>> pageForms = new HashMap<>();
+  private final Map<String, List<FormTarget>> revealedForms = new HashMap<>();
   private RuntimeException openFailure;
   private boolean silent;
   private String lastUrl;
@@ -73,6 +78,39 @@ class FakeTaskExecutor implements TaskExecutor {
     return this;
   }
 
+  FakeTaskExecutor form(String page, String name) {
+    pageForms.computeIfAbsent(page, key -> new ArrayList<>()).add(formTarget(name, "#" + name));
+    return this;
+  }
+
+  FakeTaskExecutor formWithoutSelector(String page, String name) {
+    pageForms.computeIfAbsent(page, key -> new ArrayList<>()).add(formTarget(name, null));
+    return this;
+  }
+
+  FakeTaskExecutor revealForm(String from, String button, String name) {
+    revealedForms
+        .computeIfAbsent(from + ":" + button, key -> new ArrayList<>())
+        .add(formTarget(name, "#" + name));
+    return this;
+  }
+
+  static String submitKey(String name) {
+    return "form:" + name;
+  }
+
+  private static FormTarget formTarget(String name, String selector) {
+    return new FormTarget(
+        BASE + "/" + name, "post", "application/x-www-form-urlencoded", List.of(), selector, null);
+  }
+
+  private void emitPageForms(String id, CrawlListener listener) {
+    List<FormTarget> forms = pageForms.getOrDefault(id, List.of());
+    if (!forms.isEmpty()) {
+      listener.onEvent(new CrawlEvent.PageFormsDiscovered(url(id), forms));
+    }
+  }
+
   private static String absolute(String path) {
     return path.startsWith("http") ? path : BASE + path;
   }
@@ -103,7 +141,18 @@ class FakeTaskExecutor implements TaskExecutor {
   List<Execution> executionsOf(String page, String button) {
     return executions.stream()
         .filter(execution -> execution.task().pageUrl().equals(url(page)))
-        .filter(execution -> execution.task().action().identityKey().equals(button))
+        .filter(
+            execution ->
+                execution.task() instanceof ClickTask click
+                    && click.action().identityKey().equals(button))
+        .toList();
+  }
+
+  List<SubmitTask> submissions() {
+    return executions.stream()
+        .map(Execution::task)
+        .filter(SubmitTask.class::isInstance)
+        .map(SubmitTask.class::cast)
         .toList();
   }
 
@@ -116,6 +165,7 @@ class FakeTaskExecutor implements TaskExecutor {
     String id = idOf(url);
     listener.onEvent(
         new CrawlEvent.PageRequestsCaptured(url, loadRequests.getOrDefault(id, List.of())));
+    emitPageForms(id, listener);
     return observation(id);
   }
 
@@ -127,7 +177,11 @@ class FakeTaskExecutor implements TaskExecutor {
     }
 
     String source = idOf(task.pageUrl());
-    String button = task.action().identityKey();
+    String button =
+        switch (task) {
+          case ClickTask click -> click.action().identityKey();
+          case SubmitTask submit -> submitKey(submit.form().selector().substring(1));
+        };
     String key = source + ":" + button;
 
     if (failures.containsKey(key)) {
@@ -152,6 +206,7 @@ class FakeTaskExecutor implements TaskExecutor {
       BrowserObservation observation = observation(target);
       listener.onEvent(
           new CrawlEvent.PageObserved(observation.url(), observation.interactionCandidates()));
+      emitPageForms(target, listener);
       lastUrl = url(target);
     } else {
       List<String> revealed = reveals.getOrDefault(key, List.of());
@@ -160,7 +215,11 @@ class FakeTaskExecutor implements TaskExecutor {
             new CrawlEvent.ComponentsRevealed(
                 task, task.pageUrl(), revealed.stream().map(FakeTaskExecutor::target).toList()));
       }
-      lastUrl = task.pageUrl();
+      List<FormTarget> forms = revealedForms.getOrDefault(key, List.of());
+      if (!forms.isEmpty() && task instanceof ClickTask) {
+        listener.onEvent(new CrawlEvent.FormsDiscovered(task, forms));
+      }
+      lastUrl = task instanceof SubmitTask ? null : task.pageUrl();
     }
     listener.onEvent(new CrawlEvent.TaskFinished(task, withoutReload));
   }

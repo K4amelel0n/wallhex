@@ -40,8 +40,8 @@ public record BrowserConfig(
     return new BrowserConfig(
         List.of("button", "a[href]", "input[type=\"submit\"]", "input[type=\"button\"]"),
         List.of("fetch", "xhr", "document"),
-        Duration.ofMillis(1000),
-        Duration.ofMillis(1000),
+        Duration.ofSeconds(2),
+        Duration.ofSeconds(1),
         Set.of());
   }
 

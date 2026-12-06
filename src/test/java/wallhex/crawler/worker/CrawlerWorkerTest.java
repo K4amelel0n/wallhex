@@ -25,9 +25,12 @@ import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
+import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.model.SubmitTask;
 
 class CrawlerWorkerTest {
 
@@ -66,7 +69,30 @@ class CrawlerWorkerTest {
       <button id="stay">Stay</button>
       """;
 
+  private static final String FORM_PAGE =
+      """
+      <form id="search" action="/submitted" method="post">
+        <input type="text" name="q">
+        <button>Search</button>
+      </form>
+      """;
+
+  private static final String REVEAL_FORM_PAGE =
+      """
+      <button id="show" onclick="
+        var f = document.createElement('form');
+        f.id = 'late'; f.method = 'post'; f.action = '/submitted';
+        var i = document.createElement('input');
+        i.name = 'late'; i.type = 'text'; f.appendChild(i);
+        var b = document.createElement('button');
+        b.textContent = 'Go late'; f.appendChild(b);
+        document.body.appendChild(f);">Show form</button>
+      """;
+
+  private static final String SUBMITTED_PAGE = "<p id=\"done\">Submitted</p>";
+
   private HttpServer server;
+  private List<String> bodies;
   private List<String> hits;
   private List<String> queries;
   private List<CrawlEvent> events;
@@ -76,6 +102,7 @@ class CrawlerWorkerTest {
   @BeforeEach
   void setUp() throws IOException {
     hits = new CopyOnWriteArrayList<>();
+    bodies = new CopyOnWriteArrayList<>();
     queries = new CopyOnWriteArrayList<>();
     events = new ArrayList<>();
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -91,6 +118,14 @@ class CrawlerWorkerTest {
             exchange.getResponseHeaders().set("Location", "/");
             exchange.sendResponseHeaders(302, -1);
             exchange.close();
+          } else if (path.equals("/form")) {
+            respond(exchange, "text/html", FORM_PAGE);
+          } else if (path.equals("/reveal")) {
+            respond(exchange, "text/html", REVEAL_FORM_PAGE);
+          } else if (path.equals("/submitted")) {
+            bodies.add(
+                new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, "text/html", SUBMITTED_PAGE);
           } else if (path.equals("/remove")) {
             respond(exchange, "text/html", REMOVE_PAGE);
           } else if (path.startsWith("/api/")) {
@@ -143,7 +178,7 @@ class CrawlerWorkerTest {
   }
 
   private static CrawlTask task(String pageUrl, ElementTarget action) {
-    return new CrawlTask(pageUrl, action, 0);
+    return new ClickTask(pageUrl, action, 0);
   }
 
   private void run(CrawlTask task, ReplayPath path) {
@@ -629,6 +664,124 @@ class CrawlerWorkerTest {
 
       assertEquals(1, hits.stream().filter("/covered"::equals).count());
       assertEquals(ErrorKind.CLICK_TIMEOUT, failureKind());
+    }
+  }
+
+  @Nested
+  class Submit {
+
+    private String formUrl() {
+      return baseUrl() + "form";
+    }
+
+    private SubmitTask submitTask(String pageUrl, FormTarget form) {
+      return new SubmitTask(pageUrl, form, null, 1);
+    }
+
+    private FormTarget formOnPage(String url) {
+      browser.navigate(url);
+      return browser.discoverForms().getFirst();
+    }
+
+    @Test
+    void shouldSendGeneratedValues() {
+      FormTarget form = formOnPage(formUrl());
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+
+      assertEquals(List.of("q=test"), bodies);
+    }
+
+    @Test
+    void shouldEmitRequestsAndNavigationToTheResultPage() {
+      FormTarget form = formOnPage(formUrl());
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+
+      assertEquals(
+          List.of(
+              "PageRequestsCaptured",
+              "RequestsCaptured",
+              "NavigationOccurred",
+              "PageObserved",
+              "TaskFinished"),
+          eventTypes());
+      var navigation = only(CrawlEvent.NavigationOccurred.class);
+      assertEquals(formUrl(), navigation.fromUrl());
+      assertEquals(baseUrl() + "submitted", navigation.toUrl());
+      assertTrue(
+          only(CrawlEvent.RequestsCaptured.class).requests().stream()
+              .anyMatch(r -> r.method().equals("POST") && r.url().endsWith("/submitted")));
+    }
+
+    @Test
+    void shouldFinishWithoutReloadWhenAlreadyOnTheForm() {
+      FormTarget form = formOnPage(formUrl());
+      openQuietly(formUrl());
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertTrue(events.stream().noneMatch(CrawlEvent.PageRequestsCaptured.class::isInstance));
+    }
+
+    @Test
+    void shouldReloadWhenWorkerIsOnAnotherPage() {
+      FormTarget form = formOnPage(formUrl());
+      openQuietly(baseUrl());
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertEquals(List.of("q=test"), bodies);
+    }
+
+    @Test
+    void shouldReloadAfterSubmitBecauseTheFormIsFilled() {
+      FormTarget form = formOnPage(formUrl());
+      openQuietly(formUrl());
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+      events.clear();
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of()));
+
+      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertEquals(List.of("q=test", "q=test"), bodies);
+    }
+
+    @Test
+    void shouldClickRevealingElementBeforeSubmitting() {
+      String revealUrl = baseUrl() + "reveal";
+      browser.navigate(revealUrl);
+      ElementTarget show = target("Show form");
+      browser.click(show);
+      FormTarget form = browser.discoverForms().getFirst();
+      var task = new SubmitTask(revealUrl, form, new ClickTask(revealUrl, show, 0), 1);
+
+      run(task, new ReplayPath(revealUrl, List.of(show)));
+
+      assertEquals(List.of("late=test"), bodies);
+      assertEquals(baseUrl() + "submitted", only(CrawlEvent.NavigationOccurred.class).toUrl());
+    }
+
+    @Test
+    void shouldFailWhenFormIsNotOnThePage() {
+      FormTarget form = formOnPage(formUrl());
+
+      run(submitTask(baseUrl(), form), new ReplayPath(baseUrl(), List.of()));
+
+      assertEquals(ErrorKind.TARGET_NOT_CLICKABLE, failureKind());
+      assertTrue(bodies.isEmpty());
+    }
+
+    @Test
+    void shouldFailWhenPathToTheFormCannotBeReplayed() {
+      FormTarget form = formOnPage(formUrl());
+      ElementTarget missing = new ElementTarget("#nope", "nope", "Nope");
+
+      run(submitTask(formUrl(), form), new ReplayPath(formUrl(), List.of(missing)));
+
+      assertEquals(ErrorKind.PREREQUISITE_FAILED, failureKind());
     }
   }
 

@@ -10,13 +10,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class CrawlTaskTest {
+class ClickTaskTest {
 
   private static final String HOME = "https://example.com/home";
   private static final String PRODUCTS = "https://example.com/products";
 
-  private static CrawlTask task(String pageUrl, String selector, String identityKey, int depth) {
-    return new CrawlTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
+  private static ClickTask task(String pageUrl, String selector, String identityKey, int depth) {
+    return new ClickTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
   }
 
   @Nested
@@ -28,12 +28,12 @@ class CrawlTaskTest {
     void shouldRejectBlankPageUrl(String pageUrl) {
       var action = new ElementTarget("#a", "a", "");
 
-      assertThrows(IllegalArgumentException.class, () -> new CrawlTask(pageUrl, action, 1));
+      assertThrows(IllegalArgumentException.class, () -> new ClickTask(pageUrl, action, 1));
     }
 
     @Test
     void shouldRejectNullAction() {
-      assertThrows(IllegalArgumentException.class, () -> new CrawlTask(HOME, null, 1));
+      assertThrows(IllegalArgumentException.class, () -> new ClickTask(HOME, null, 1));
     }
   }
 
@@ -58,6 +58,16 @@ class CrawlTaskTest {
     @Test
     void shouldIgnorePageUrl() {
       assertEquals(task(HOME, "#a", "a", 1).key(), task(PRODUCTS, "#a", "a", 1).key());
+    }
+
+    @Test
+    void shouldHaveClickKind() {
+      assertEquals(TaskKind.CLICK, task(HOME, "#a", "a", 1).key().kind());
+    }
+
+    @Test
+    void shouldDifferFromSubmitKeyWithSameIdentity() {
+      assertNotEquals(new TaskKey(TaskKind.SUBMIT, "a"), task(HOME, "#a", "a", 1).key());
     }
   }
 }

@@ -1,5 +1,7 @@
 ((forms) => {
 
+    const { chooseLocator, normalizeText } = document._wallhex;
+
     const NOT_FIELDS = new Set(["submit", "button", "reset", "image"]);
     const GROUPED = new Set(["radio", "checkbox"]);
 
@@ -74,10 +76,25 @@
         return fields;
     };
 
+    const isSubmitControl = (element) => {
+        const tag = element.tagName.toLowerCase();
+        return (tag === "button" || tag === "input") && element.type === "submit";
+    };
+
+    const submitOf = (form) => {
+        const control = Array.from(form.elements).find(isSubmitControl);
+        if (!control) return null;
+        const selector = chooseLocator(control);
+        if (!selector) return null;
+        return {selector: selector, text: normalizeText(control.innerText || control.value)};
+    };
+
     return forms.map(form => ({
+        selector: chooseLocator(form),
         action: form.action,
         method: form.method,
         enctype: form.enctype,
         fields: fieldsOf(form),
+        submit: submitOf(form),
     }))
 })

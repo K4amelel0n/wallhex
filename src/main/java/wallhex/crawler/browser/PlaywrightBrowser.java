@@ -22,7 +22,9 @@ import wallhex.crawler.model.CapturedRequest;
 import wallhex.crawler.model.ClickEffect;
 import wallhex.crawler.model.ClickOutcome;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormField;
 import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.model.SubmitControl;
 import wallhex.crawler.util.UrlNormalizer;
 
 public class PlaywrightBrowser implements AutoCloseable {
@@ -139,6 +141,86 @@ public class PlaywrightBrowser implements AutoCloseable {
     BrowserObservation after = observe();
 
     return new ClickOutcome(requests, before, after, classify(before, after, requests));
+  }
+
+  public ClickOutcome submit(FormTarget form, Map<String, String> values) {
+    String selector = form.selector();
+    if (selector == null || selector.isEmpty())
+      throw new IllegalArgumentException("form selector must not be blank");
+    Locator formLocator = page.locator(selector);
+    requireSingleMatch(formLocator, selector);
+
+    BrowserObservation before = observe();
+    for (FormField field : form.fields()) {
+      String value = values.get(field.name());
+      if (value != null) {
+        fillField(formLocator, selector, field, value);
+      }
+    }
+    List<CapturedRequest> requests =
+        networkMonitor.captureRequests(page, () -> sendForm(formLocator, form.submit()));
+    BrowserObservation after = observe();
+
+    return new ClickOutcome(requests, before, after, classify(before, after, requests));
+  }
+
+  private void fillField(Locator formLocator, String formSelector, FormField field, String value) {
+    String name = "[name=" + quoted(field.name()) + "]";
+    try {
+      switch (field.type()) {
+        case "hidden" -> {}
+        case "select" -> {
+          Locator select = formLocator.locator("select" + name);
+          if (select.count() == 1) select.selectOption(value, selectOptions());
+        }
+        case "radio", "checkbox" -> {
+          Locator group = formLocator.locator(name);
+          Locator option =
+              group.count() > 1 ? group.and(page.locator("[value=" + quoted(value) + "]")) : group;
+          if (option.count() == 1) option.check(checkOptions());
+        }
+        default -> {
+          Locator input = formLocator.locator(name);
+          if (input.count() == 1) input.fill(value, fillOptions());
+        }
+      }
+    } catch (TimeoutError e) {
+      throw new ClickTimeoutException(formSelector, config.clickTimeout(), e);
+    }
+  }
+
+  private void sendForm(Locator formLocator, SubmitControl submit) {
+    if (submit == null) {
+      requestSubmit(formLocator);
+      return;
+    }
+    Locator button = page.locator(submit.selector());
+    requireSingleMatch(button, submit.selector());
+    if (button.isEnabled()) {
+      clickWithTimeout(button, submit.selector());
+    } else {
+      requestSubmit(formLocator);
+    }
+  }
+
+  private static void requestSubmit(Locator formLocator) {
+    formLocator.evaluate("form => form.requestSubmit()");
+  }
+
+  private Locator.SelectOptionOptions selectOptions() {
+    return new Locator.SelectOptionOptions().setTimeout(config.clickTimeout().toMillis());
+  }
+
+  private Locator.CheckOptions checkOptions() {
+    return new Locator.CheckOptions().setTimeout(config.clickTimeout().toMillis());
+  }
+
+  private Locator.FillOptions fillOptions() {
+    return new Locator.FillOptions().setTimeout(config.clickTimeout().toMillis());
+  }
+
+  private static String quoted(String value) {
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
   }
 
   private static ClickEffect classify(

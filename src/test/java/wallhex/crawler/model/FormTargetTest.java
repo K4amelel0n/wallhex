@@ -1,6 +1,7 @@
 package wallhex.crawler.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,7 +37,7 @@ class FormTargetTest {
     void shouldRejectBlankAction(String action) {
       assertThrows(
           IllegalArgumentException.class,
-          () -> new FormTarget(action, "post", URLENCODED, List.of()));
+          () -> new FormTarget(action, "post", URLENCODED, List.of(), null, null));
     }
 
     @ParameterizedTest(name = "[{0}]")
@@ -45,20 +46,22 @@ class FormTargetTest {
     void shouldRejectBlankMethod(String method) {
       assertThrows(
           IllegalArgumentException.class,
-          () -> new FormTarget(ACTION, method, URLENCODED, List.of()));
+          () -> new FormTarget(ACTION, method, URLENCODED, List.of(), null, null));
     }
 
     @ParameterizedTest(name = "[{0}]")
     @NullAndEmptySource
     @ValueSource(strings = {" "})
     void shouldAcceptBlankEnctype(String enctype) {
-      assertEquals(enctype, new FormTarget(ACTION, "post", enctype, List.of()).enctype());
+      assertEquals(
+          enctype, new FormTarget(ACTION, "post", enctype, List.of(), null, null).enctype());
     }
 
     @Test
     void shouldRejectNullFields() {
       assertThrows(
-          IllegalArgumentException.class, () -> new FormTarget(ACTION, "post", URLENCODED, null));
+          IllegalArgumentException.class,
+          () -> new FormTarget(ACTION, "post", URLENCODED, null, null, null));
     }
   }
 
@@ -67,13 +70,14 @@ class FormTargetTest {
 
     @Test
     void shouldAcceptEmptyFields() {
-      assertTrue(new FormTarget(ACTION, "post", URLENCODED, List.of()).fields().isEmpty());
+      assertTrue(
+          new FormTarget(ACTION, "post", URLENCODED, List.of(), null, null).fields().isEmpty());
     }
 
     @Test
     void shouldCopyFieldsDefensively() {
       var source = new ArrayList<>(List.of(field("email")));
-      var form = new FormTarget(ACTION, "post", URLENCODED, source);
+      var form = new FormTarget(ACTION, "post", URLENCODED, source, null, null);
 
       source.add(field("password"));
 
@@ -82,9 +86,47 @@ class FormTargetTest {
 
     @Test
     void shouldExposeImmutableFields() {
-      var form = new FormTarget(ACTION, "post", URLENCODED, List.of(field("email")));
+      var form = new FormTarget(ACTION, "post", URLENCODED, List.of(field("email")), null, null);
 
       assertThrows(UnsupportedOperationException.class, () -> form.fields().add(field("x")));
+    }
+  }
+
+  @Nested
+  class Selector {
+
+    @Test
+    void shouldAcceptMissingSelector() {
+      assertNull(new FormTarget(ACTION, "post", URLENCODED, List.of(), null, null).selector());
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", " "})
+    void shouldRejectBlankSelector(String selector) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new FormTarget(ACTION, "post", URLENCODED, List.of(), selector, null));
+    }
+  }
+
+  @Nested
+  class Submit {
+
+    @Test
+    void shouldAcceptFormWithoutSubmitControl() {
+      assertNull(new FormTarget(ACTION, "post", URLENCODED, List.of(), null, null).submit());
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void shouldRejectBlankSubmitSelector(String selector) {
+      assertThrows(IllegalArgumentException.class, () -> new SubmitControl(selector, "Send"));
+    }
+
+    @Test
+    void shouldRejectNullSubmitText() {
+      assertThrows(IllegalArgumentException.class, () -> new SubmitControl("button", null));
     }
   }
 }
