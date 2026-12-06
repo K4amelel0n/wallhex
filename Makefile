@@ -2,7 +2,7 @@ JUICE_SHOP_PORT ?= 3001
 JUICE_SHOP_URL := http://localhost:$(JUICE_SHOP_PORT)
 EVAL_DIR := evaluation
 WALLHEX_REQUESTS := $(EVAL_DIR)/results/wallhex-requests.json
-ZAP_HAR := $(EVAL_DIR)/zap/ajax-spider.har
+ZAP_HAR := $(EVAL_DIR)/zap/client-spider.har
 EVAL_COMPOSE := JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) docker compose -f $(EVAL_DIR)/docker-compose.yml
 
 .PHONY: start test eval-up eval-down crawl zap compare eval
@@ -29,7 +29,7 @@ crawl: eval-up
 
 zap:
 	$(EVAL_COMPOSE) down
-	$(EVAL_COMPOSE) run --rm zap-ajax-spider
+	$(EVAL_COMPOSE) run --rm zap-client-spider
 	$(EVAL_COMPOSE) down
 
 compare:

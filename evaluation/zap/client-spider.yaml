@@ -16,8 +16,8 @@ jobs:
       browserId: firefox-headless
       maxDuration: 10
       maxCrawlDepth: 5
-      numberOfBrowsers: 2
-      pageLoadTime: 2
+      numberOfBrowsers: 1
+      pageLoadTime: 1
       actionWaitTime: 1
       scopeCheck: Strict
       logoutAvoidance: true
@@ -27,4 +27,11 @@ jobs:
       context: juice-shop
       type: har
       source: all
-      fileName: /zap/wrk/ajax-spider.har
+      fileName: /zap/wrk/client-spider.har
+
+  - type: export
+    parameters:
+      context: juice-shop
+      type: yaml
+      source: sitestree
+      fileName: /zap/wrk/sites-tree.yaml
