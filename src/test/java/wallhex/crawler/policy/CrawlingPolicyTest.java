@@ -27,6 +27,10 @@ class CrawlingPolicyTest {
     return new CrawlTask(HOME, new ElementTarget("#a", "a", expectedText), depth);
   }
 
+  private static CrawlTask taskWithHref(String href) {
+    return new CrawlTask(HOME, new ElementTarget("#a", "a", "Go", href), 1);
+  }
+
   @BeforeEach
   void setUp() {
     policy =
@@ -76,6 +80,40 @@ class CrawlingPolicyTest {
         })
     void shouldRejectExcludedKeywordIgnoringCase(String text) {
       assertFalse(policy.canSchedule(task(text, 1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = {
+          "https://example.com/next",
+          "http://example.com:8080/next",
+          "#section",
+          "javascript:void(0)",
+          "mailto:a@example.com"
+        })
+    void shouldAcceptHrefInScopeOrWithoutHost(String href) {
+      assertTrue(policy.canSchedule(taskWithHref(href)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = {
+          "https://github.com/x",
+          "http://accounts.google.com/login",
+          "https://sub.example.com/"
+        })
+    void shouldRejectHrefOutsideAllowedHosts(String href) {
+      assertFalse(policy.canSchedule(taskWithHref(href)));
+    }
+
+    @Test
+    void shouldAcceptEmptyHref() {
+      assertTrue(policy.canSchedule(taskWithHref("")));
+    }
+
+    @Test
+    void shouldAcceptNullHref() {
+      assertTrue(policy.canSchedule(taskWithHref(null)));
     }
 
     @Test

@@ -7,10 +7,14 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Request;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +71,31 @@ public class NetworkMonitorTest {
 
       long elapsedMs =
           elapsedMs(() -> monitor.captureRequests(page, () -> monitor.onRequest(request)));
+
+      assertTrue(elapsedMs >= CAP_MS, "elapsed " + elapsedMs + " ms, expected at least the cap");
+    }
+
+    @Test
+    void shouldNotWaitForRequestToHostOutsideWaitHosts() {
+      NetworkMonitor scoped =
+          new NetworkMonitor(CAPTURED_TYPES, STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
+      Request external = request("fetch");
+      when(external.url()).thenReturn("https://fonts.gstatic.com/icon.svg");
+
+      long elapsedMs =
+          elapsedMs(() -> scoped.captureRequests(page, () -> scoped.onRequest(external)));
+
+      assertTrue(elapsedMs < CAP_MS, "elapsed " + elapsedMs + " ms, expected less than the cap");
+    }
+
+    @Test
+    void shouldWaitForRequestToHostInsideWaitHosts() {
+      NetworkMonitor scoped =
+          new NetworkMonitor(CAPTURED_TYPES, STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
+      Request internal = request("fetch");
+
+      long elapsedMs =
+          elapsedMs(() -> scoped.captureRequests(page, () -> scoped.onRequest(internal)));
 
       assertTrue(elapsedMs >= CAP_MS, "elapsed " + elapsedMs + " ms, expected at least the cap");
     }
@@ -217,6 +246,30 @@ public class NetworkMonitorTest {
 
       assertEquals(
           List.of(new CapturedRequest("http://app.test/fetch", "GET", null, "fetch")), captured);
+    }
+  }
+
+  @Nested
+  class CapDiagnostics {
+
+    @Test
+    void shouldLogRequestStillInFlightAtCap() {
+      Logger logger = (Logger) org.slf4j.LoggerFactory.getLogger(NetworkMonitor.class);
+      ListAppender<ILoggingEvent> appender = new ListAppender<>();
+      appender.start();
+      logger.addAppender(appender);
+      try {
+        Request request = request("fetch");
+
+        monitor.captureRequests(page, () -> monitor.onRequest(request));
+
+        assertTrue(
+            appender.list.stream()
+                .anyMatch(e -> e.getFormattedMessage().contains("http://app.test/fetch")),
+            "expected the in-flight request URL in the log");
+      } finally {
+        logger.detachAppender(appender);
+      }
     }
   }
 

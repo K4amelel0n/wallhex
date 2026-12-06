@@ -168,7 +168,6 @@ class CrawlerWorkerTest {
     return only(CrawlEvent.TaskFailed.class).error().kind();
   }
 
-  // Facts about the test application, read through the same browser the worker will own.
   private record Fixture(
       ElementTarget go, ElementTarget alpha, ElementTarget beta, ElementTarget gamma) {}
 
@@ -318,7 +317,7 @@ class CrawlerWorkerTest {
     }
 
     @Test
-    void shouldReloadAfterClickThatRevealedComponents() {
+    void shouldClickWithoutReloadWhenTargetStillVisibleAfterRevealedComponents() {
       openQuietly(baseUrl());
       ElementTarget alpha = target("Alpha");
       ElementTarget go = target("Go");
@@ -328,20 +327,20 @@ class CrawlerWorkerTest {
 
       run(homeTask(go), homePath());
 
-      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
-      assertTrue(hits.contains("/"));
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertFalse(hits.contains("/"));
     }
 
     @Test
-    void shouldReloadWhenPathHasPrerequisites() {
+    void shouldReplayOnlyMissingPrerequisitesWithoutReload() {
       Fixture app = exploreHomePage();
       openQuietly(baseUrl());
       hits.clear();
 
       run(homeTask(app.beta()), homePath(app.alpha()));
 
-      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
-      assertTrue(hits.contains("/"));
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertFalse(hits.contains("/"));
     }
   }
 
@@ -475,7 +474,7 @@ class CrawlerWorkerTest {
   class HiddenCandidates {
 
     @Test
-    void shouldReloadAfterClickThatOnlyRemovedACandidate() {
+    void shouldClickWithoutReloadWhenTargetStillVisibleAfterRemovedCandidate() {
       String url = baseUrl() + "remove";
       openQuietly(url);
       ElementTarget gone = target("Gone");
@@ -486,8 +485,8 @@ class CrawlerWorkerTest {
 
       run(task(url, stay), new ReplayPath(url, List.of()));
 
-      assertFalse(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
-      assertTrue(hits.contains("/remove"));
+      assertTrue(only(CrawlEvent.TaskFinished.class).reachedWithoutReload());
+      assertFalse(hits.contains("/remove"));
     }
   }
 

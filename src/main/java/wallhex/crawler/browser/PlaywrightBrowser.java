@@ -5,34 +5,26 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.TimeoutError;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
+import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickEffect;
+import wallhex.crawler.model.ClickOutcome;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.util.UrlNormalizer;
 
-/**
- * A browser session that navigates, observes the DOM and clicks targets, exposing only plain data.
- *
- * <p><b>Threading:</b> an instance is not thread-safe and must be used only from the thread that
- * created it. The constructor creates the Playwright objects ({@code Playwright}, {@code Browser},
- * {@code BrowserContext}, {@code Page}), and Playwright for Java requires every call on them,
- * including {@link #close()}, to come from that same thread. Run one instance per thread instead of
- * sharing one.
- *
- * <p>Playwright also delivers its events (for example {@code onRequest}) only while this thread is
- * inside a Playwright call. That is why the network-quiet wait in {@code NetworkMonitor} waits with
- * {@code Page.waitForTimeout} and not with {@code Thread.sleep}.
- *
- * @see <a href="https://playwright.dev/java/docs/multithreading">Playwright Java:
- *     Multithreading</a>
- */
 public class PlaywrightBrowser implements AutoCloseable {
 
   private final Playwright playwright;
@@ -41,6 +33,10 @@ public class PlaywrightBrowser implements AutoCloseable {
   private Page page;
   private final BrowserConfig config;
   private final NetworkMonitor networkMonitor;
+
+  private static final List<String> OVERLAY_DISMISS_SELECTORS =
+      List.of(".cc-window .cc-dismiss", ".cc-window .cc-btn");
+  private static final double OVERLAY_DISMISS_TIMEOUT_MS = 1000;
 
   private static final JsonMapper MAPPER =
       JsonMapper.builder()
@@ -54,7 +50,9 @@ public class PlaywrightBrowser implements AutoCloseable {
 
   public PlaywrightBrowser(BrowserConfig config) {
     this.config = Objects.requireNonNull(config, "config");
-    networkMonitor = new NetworkMonitor(config.requestResourceTypes());
+    networkMonitor =
+        new NetworkMonitor(
+            config.requestResourceTypes(), config.networkWaitCap(), config.waitHosts());
 
     playwright = Playwright.create();
 
@@ -79,13 +77,27 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   public ActionResult navigate(String url) {
+    networkMonitor.forgetInFlight();
     if (isSameDocument(page.url(), url)) {
       page.navigate("about:blank");
     }
     ActionResult result =
         new ActionResult(networkMonitor.captureRequests(page, () -> page.navigate(url)));
     page.keyboard().press("Escape");
+    dismissOverlays();
     return result;
+  }
+
+  private void dismissOverlays() {
+    for (String selector : OVERLAY_DISMISS_SELECTORS) {
+      try {
+        Locator control = page.locator(selector).first();
+        if (control.isVisible()) {
+          control.click(new Locator.ClickOptions().setTimeout(OVERLAY_DISMISS_TIMEOUT_MS));
+        }
+      } catch (PlaywrightException ignored) {
+      }
+    }
   }
 
   private static boolean isSameDocument(String currentUrl, String targetUrl) {
@@ -97,35 +109,87 @@ public class PlaywrightBrowser implements AutoCloseable {
     return hash < 0 ? url : url.substring(0, hash);
   }
 
-  public BrowserObservation observe() {
-
-    return new BrowserObservation(page.url(), page.content(), findClickableElements());
+  Page page() {
+    return page;
   }
 
-  public ActionResult click(ElementTarget target) {
+  public BrowserObservation observe() {
+
+    return new BrowserObservation(page.url(), findClickableElements());
+  }
+
+  @SuppressWarnings("unchecked")
+  public List<FormTarget> discoverForms() {
+    List<Map<String, Object>> result =
+        (List<Map<String, Object>>)
+            page.locator("form").evaluateAll(JsScript.DISCOVER_FORMS.source());
+    return result.stream().map(raw -> MAPPER.convertValue(raw, FormTarget.class)).toList();
+  }
+
+  public ClickOutcome click(ElementTarget target) {
     String selector = target.selector();
     if (selector == null || selector.isEmpty())
       throw new IllegalArgumentException("selector must not be blank");
     Locator locator = page.locator(target.selector());
+    verifyTarget(locator, target);
+
+    BrowserObservation before = observe();
+    List<CapturedRequest> requests =
+        networkMonitor.captureRequests(page, () -> clickWithTimeout(locator, selector));
+    BrowserObservation after = observe();
+
+    return new ClickOutcome(requests, before, after, classify(before, after, requests));
+  }
+
+  private static ClickEffect classify(
+      BrowserObservation before, BrowserObservation after, List<CapturedRequest> requests) {
+    if (!UrlNormalizer.normalizeUrl(before.url()).equals(UrlNormalizer.normalizeUrl(after.url()))) {
+      return ClickEffect.NAVIGATION;
+    }
+    if (!identityKeys(before).equals(identityKeys(after))) {
+      return ClickEffect.DOM_CHANGED;
+    }
+    return requests.isEmpty() ? ClickEffect.NO_EFFECT : ClickEffect.REQUESTS_ONLY;
+  }
+
+  private static Set<String> identityKeys(BrowserObservation observation) {
+    return observation.interactionCandidates().stream()
+        .map(ElementTarget::identityKey)
+        .collect(Collectors.toSet());
+  }
+
+  public void replayClick(ElementTarget target) {
+    String selector = target.selector();
+    if (selector == null || selector.isEmpty())
+      throw new IllegalArgumentException("selector must not be blank");
+    Locator locator = page.locator(selector);
+    waitForVisible(locator, selector);
+    verifyTarget(locator, target);
+    clickWithTimeout(locator, selector);
+  }
+
+  private void waitForVisible(Locator locator, String selector) {
+    Duration timeout = config.clickTimeout();
+    try {
+      locator.first().waitFor(new Locator.WaitForOptions().setTimeout(timeout.toMillis()));
+    } catch (TimeoutError e) {
+      throw new ClickTimeoutException(selector, timeout, e);
+    }
+  }
+
+  private void verifyTarget(Locator locator, ElementTarget target) {
     requireSingleMatch(locator, target.selector());
     requireVisibleAndEnabled(locator, target.selector());
 
     List<ObservedElement> discoverResult = discover(locator);
 
     if (discoverResult.isEmpty()) {
-      // The element changed between the guards and discover (removed, hidden or disabled).
-      // Re-run the guards so the precise reason is reported; NOT_FOUND if the state flipped back.
       requireSingleMatch(locator, target.selector());
       requireVisibleAndEnabled(locator, target.selector());
       throw TargetNotClickableException.notFound(target.selector());
     }
 
-    ObservedElement observedElement = discoverResult.getFirst();
-    String actual = observedElement.accessibleName();
-    requireTextMatches(actual, target.expectedText());
-
-    return new ActionResult(
-        networkMonitor.captureRequests(page, () -> clickWithTimeout(locator, selector)));
+    requireTextMatches(discoverResult.getFirst().accessibleName(), target.expectedText());
   }
 
   private void clickWithTimeout(Locator locator, String selector) {
@@ -141,8 +205,6 @@ public class PlaywrightBrowser implements AutoCloseable {
 
     Locator locator = page.locator(String.join(", ", config.clickableSelectors()));
 
-    String pageUrl = page.url();
-
     List<ObservedElement> result = discover(locator);
 
     return result.stream()
@@ -151,8 +213,9 @@ public class PlaywrightBrowser implements AutoCloseable {
             element ->
                 new ElementTarget(
                     element.locator(),
-                    ElementIdentity.identityKey(pageUrl, element),
-                    element.accessibleName()))
+                    ElementIdentity.identityKey(element),
+                    element.accessibleName(),
+                    element.href()))
         .toList();
   }
 
@@ -183,7 +246,8 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   private void requireTextMatches(String actual, String expected) {
-    if (!Objects.equals(actual, expected))
+    if (!Objects.equals(
+        ElementIdentity.normalizeName(actual), ElementIdentity.normalizeName(expected)))
       throw TargetNotClickableException.textMismatch(actual, expected);
   }
 

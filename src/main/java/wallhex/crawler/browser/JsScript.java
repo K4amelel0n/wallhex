@@ -7,7 +7,8 @@ import java.nio.charset.StandardCharsets;
 
 public enum JsScript {
   COMMON("/js/wallhex-common.js"),
-  DISCOVER("/js/discover-clickables.js");
+  DISCOVER("/js/discover-clickables.js"),
+  DISCOVER_FORMS("/js/discover-forms.js");
 
   private final String path;
 

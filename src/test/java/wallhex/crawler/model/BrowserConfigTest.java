@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,8 @@ public class BrowserConfigTest {
   private static final List<String> SELECTORS = List.of("button");
   private static final List<String> RESOURCE_TYPES = List.of("fetch", "xhr", "document");
   private static final Duration TIMEOUT = Duration.ofSeconds(1);
+  private static final Duration CAP = Duration.ofSeconds(2);
+  private static final Set<String> HOSTS = Set.of("app.test");
 
   @Nested
   class Constructor {
@@ -28,13 +31,13 @@ public class BrowserConfigTest {
     void shouldRejectMissingSelectors(List<String> selectors) {
       assertThrows(
           IllegalArgumentException.class,
-          () -> new BrowserConfig(selectors, RESOURCE_TYPES, TIMEOUT));
+          () -> new BrowserConfig(selectors, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS));
     }
 
     @Test
     void shouldKeepSelectorsInOrder() {
       BrowserConfig config =
-          new BrowserConfig(List.of("button", "a[href]"), RESOURCE_TYPES, TIMEOUT);
+          new BrowserConfig(List.of("button", "a[href]"), RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
 
       assertEquals(List.of("button", "a[href]"), config.clickableSelectors());
     }
@@ -43,7 +46,7 @@ public class BrowserConfigTest {
     void shouldCopyInputList() {
       List<String> source = new ArrayList<>(List.of("button"));
 
-      BrowserConfig config = new BrowserConfig(source, RESOURCE_TYPES, TIMEOUT);
+      BrowserConfig config = new BrowserConfig(source, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
       source.add("a[href]");
 
       assertEquals(List.of("button"), config.clickableSelectors());
@@ -51,7 +54,8 @@ public class BrowserConfigTest {
 
     @Test
     void shouldExposeImmutableList() {
-      BrowserConfig config = new BrowserConfig(List.of("button"), RESOURCE_TYPES, TIMEOUT);
+      BrowserConfig config =
+          new BrowserConfig(List.of("button"), RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
 
       assertThrows(
           UnsupportedOperationException.class, () -> config.clickableSelectors().add("a[href]"));
@@ -60,12 +64,13 @@ public class BrowserConfigTest {
     @Test
     void shouldRejectNullResourceTypes() {
       assertThrows(
-          IllegalArgumentException.class, () -> new BrowserConfig(SELECTORS, null, TIMEOUT));
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, null, TIMEOUT, CAP, HOSTS));
     }
 
     @Test
     void shouldAcceptEmptyResourceTypes() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, List.of(), TIMEOUT);
+      BrowserConfig config = new BrowserConfig(SELECTORS, List.of(), TIMEOUT, CAP, HOSTS);
 
       assertEquals(List.of(), config.requestResourceTypes());
     }
@@ -74,7 +79,7 @@ public class BrowserConfigTest {
     void shouldCopyResourceTypes() {
       List<String> source = new ArrayList<>(List.of("fetch"));
 
-      BrowserConfig config = new BrowserConfig(SELECTORS, source, TIMEOUT);
+      BrowserConfig config = new BrowserConfig(SELECTORS, source, TIMEOUT, CAP, HOSTS);
       source.add("xhr");
 
       assertEquals(List.of("fetch"), config.requestResourceTypes());
@@ -82,7 +87,7 @@ public class BrowserConfigTest {
 
     @Test
     void shouldExposeImmutableResourceTypes() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT);
+      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
 
       assertThrows(
           UnsupportedOperationException.class, () -> config.requestResourceTypes().add("image"));
@@ -94,7 +99,16 @@ public class BrowserConfigTest {
     void shouldRejectNonPositiveClickTimeout(Duration timeout) {
       assertThrows(
           IllegalArgumentException.class,
-          () -> new BrowserConfig(SELECTORS, RESOURCE_TYPES, timeout));
+          () -> new BrowserConfig(SELECTORS, RESOURCE_TYPES, timeout, CAP, HOSTS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @NullSource
+    @MethodSource("wallhex.crawler.model.BrowserConfigTest#nonPositiveTimeouts")
+    void shouldRejectNonPositiveNetworkWaitCap(Duration cap) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, cap, HOSTS));
     }
   }
 
@@ -103,11 +117,12 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlySelectors() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT);
+      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
 
       BrowserConfig changed = config.withClickableSelectors(List.of("a[href]"));
 
-      assertEquals(new BrowserConfig(List.of("a[href]"), RESOURCE_TYPES, TIMEOUT), changed);
+      assertEquals(
+          new BrowserConfig(List.of("a[href]"), RESOURCE_TYPES, TIMEOUT, CAP, HOSTS), changed);
       assertEquals(SELECTORS, config.clickableSelectors());
     }
 
@@ -124,11 +139,13 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlyClickTimeout() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT);
+      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
 
       BrowserConfig changed = config.withClickTimeout(Duration.ofMillis(200));
 
-      assertEquals(new BrowserConfig(SELECTORS, RESOURCE_TYPES, Duration.ofMillis(200)), changed);
+      assertEquals(
+          new BrowserConfig(SELECTORS, RESOURCE_TYPES, Duration.ofMillis(200), CAP, HOSTS),
+          changed);
       assertEquals(TIMEOUT, config.clickTimeout());
     }
 
@@ -157,12 +174,51 @@ public class BrowserConfigTest {
     }
 
     @Test
-    void shouldUseThreeSecondClickTimeout() {
-      assertEquals(Duration.ofSeconds(3), BrowserConfig.defaults().clickTimeout());
+    void shouldUseOneSecondClickTimeout() {
+      assertEquals(Duration.ofSeconds(1), BrowserConfig.defaults().clickTimeout());
     }
   }
 
   static Stream<Duration> nonPositiveTimeouts() {
     return Stream.of(Duration.ZERO, Duration.ofMillis(-1));
+  }
+
+  @Nested
+  class WithNetworkWaitCap {
+
+    @Test
+    void shouldReplaceOnlyNetworkWaitCap() {
+      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
+
+      BrowserConfig changed = config.withNetworkWaitCap(Duration.ofMillis(300));
+
+      assertEquals(
+          new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, Duration.ofMillis(300), HOSTS),
+          changed);
+      assertEquals(CAP, config.networkWaitCap());
+    }
+  }
+
+  @Nested
+  class WithWaitHosts {
+
+    @Test
+    void shouldReplaceOnlyWaitHosts() {
+      BrowserConfig config = new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, HOSTS);
+
+      BrowserConfig changed = config.withWaitHosts(Set.of("other.test"));
+
+      assertEquals(
+          new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, Set.of("other.test")),
+          changed);
+      assertEquals(HOSTS, config.waitHosts());
+    }
+
+    @Test
+    void shouldRejectNullWaitHosts() {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, RESOURCE_TYPES, TIMEOUT, CAP, null));
+    }
   }
 }

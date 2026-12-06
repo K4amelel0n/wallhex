@@ -25,6 +25,7 @@ class FakeTaskExecutor implements TaskExecutor {
   private static final String BASE = "https://example.com";
 
   private final Map<String, Page> pages = new LinkedHashMap<>();
+  private final Map<String, String> hrefs = new HashMap<>();
   private final Map<String, String> links = new HashMap<>();
   private final Map<String, List<String>> reveals = new HashMap<>();
   private final Map<String, List<CapturedRequest>> requests = new HashMap<>();
@@ -48,6 +49,11 @@ class FakeTaskExecutor implements TaskExecutor {
     return this;
   }
 
+  FakeTaskExecutor href(String from, String button, String href) {
+    hrefs.put(from + ":" + button, href);
+    return this;
+  }
+
   FakeTaskExecutor reveal(String from, String button, String... revealed) {
     reveals.put(from + ":" + button, List.of(revealed));
     return this;
@@ -56,15 +62,19 @@ class FakeTaskExecutor implements TaskExecutor {
   FakeTaskExecutor request(String from, String button, String path) {
     requests
         .computeIfAbsent(from + ":" + button, key -> new ArrayList<>())
-        .add(new CapturedRequest(BASE + path, "GET", null, "fetch"));
+        .add(new CapturedRequest(absolute(path), "GET", null, "fetch"));
     return this;
   }
 
   FakeTaskExecutor loadRequest(String page, String path) {
     loadRequests
         .computeIfAbsent(page, key -> new ArrayList<>())
-        .add(new CapturedRequest(BASE + path, "GET", null, "fetch"));
+        .add(new CapturedRequest(absolute(path), "GET", null, "fetch"));
     return this;
+  }
+
+  private static String absolute(String path) {
+    return path.startsWith("http") ? path : BASE + path;
   }
 
   FakeTaskExecutor fail(String from, String button, ErrorKind kind) {
@@ -170,8 +180,19 @@ class FakeTaskExecutor implements TaskExecutor {
 
   private BrowserObservation observation(String id) {
     Page page = pages.get(id);
-    List<ElementTarget> candidates = page.buttons().stream().map(FakeTaskExecutor::target).toList();
-    return new BrowserObservation(page.url(), "", candidates);
+    List<ElementTarget> candidates =
+        page.buttons().stream()
+            .map(
+                button -> {
+                  ElementTarget plain = target(button);
+                  return new ElementTarget(
+                      plain.selector(),
+                      plain.identityKey(),
+                      plain.expectedText(),
+                      hrefs.get(id + ":" + button));
+                })
+            .toList();
+    return new BrowserObservation(page.url(), candidates);
   }
 
   static ElementTarget target(String button) {

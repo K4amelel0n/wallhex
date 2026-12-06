@@ -1,0 +1,44 @@
+name: wallhex-eval
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop
+    ports:
+      - "127.0.0.1:${JUICE_SHOP_PORT:-3000}:3000"
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    profiles: ["dvwa"]
+    environment:
+      DB_SERVER: dvwa-db
+    depends_on:
+      - dvwa-db
+    ports:
+      - "127.0.0.1:4280:80"
+
+  dvwa-db:
+    image: mariadb:10
+    profiles: ["dvwa"]
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+
+  zap-ajax-spider:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["ajax-spider"]
+    depends_on:
+      - juice-shop
+    volumes:
+      - ./zap:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/ajax-spider.yaml
+
+  zap-spider:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["spider"]
+    depends_on:
+      - juice-shop
+    volumes:
+      - ./zap:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/spider.yaml

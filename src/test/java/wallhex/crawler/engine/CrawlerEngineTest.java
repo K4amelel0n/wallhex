@@ -1,6 +1,7 @@
 package wallhex.crawler.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -145,8 +146,50 @@ class CrawlerEngineTest {
 
       var result = crawl(fake);
 
-      assertEquals(2, result.graph().pageCount());
+      assertEquals(1, result.graph().pageCount());
+      assertFalse(result.graph().hasPage(fake.url("other")));
       assertEquals(1, result.counters().executedTasks());
+      assertTrue(fake.executionsOf("other", "x").isEmpty());
+    }
+
+    @Test
+    void shouldNotClickLinkToExternalHost() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "ext", "a")
+              .page("other", "https://other.com/x")
+              .page("A", "/a")
+              .href("home", "ext", "https://other.com/x")
+              .link("home", "ext", "other")
+              .link("home", "a", "A");
+
+      var result = crawl(fake);
+
+      assertTrue(fake.executionsOf("home", "ext").isEmpty());
+      assertEquals(1, fake.executionsOf("home", "a").size());
+      assertFalse(result.graph().hasPage(fake.url("other")));
+      assertEquals(2, result.graph().pageCount());
+    }
+
+    @Test
+    void shouldContinueWithNextTaskAfterClickLeavesScope() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "login", "a")
+              .page("idp", "https://accounts.other.com/login", "go")
+              .page("A", "/a")
+              .link("home", "login", "idp")
+              .link("idp", "go", "A")
+              .link("home", "a", "A");
+
+      var result = crawl(fake);
+
+      assertTrue(fake.executionsOf("idp", "go").isEmpty());
+      assertEquals(1, fake.executionsOf("home", "a").size());
+      assertEquals(0, result.counters().failedTasks());
+      assertEquals(2, result.counters().executedTasks());
+      assertFalse(result.graph().hasPage(fake.url("idp")));
+      assertTrue(result.graph().hasPage(fake.url("A")));
     }
 
     @Test
@@ -233,6 +276,35 @@ class CrawlerEngineTest {
       assertEquals("load", result.requests().get(0).task().action().identityKey());
       assertEquals("https://example.com/api/items", result.requests().get(0).request().url());
       assertEquals("https://example.com/api/users", result.requests().get(1).request().url());
+    }
+
+    @Test
+    void shouldDropRequestsToHostsOutsideScope() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "load")
+              .link("home", "load", "home")
+              .request("home", "load", "/api/items")
+              .request("home", "load", "https://tracker.other.com/collect");
+
+      var result = crawl(fake);
+
+      assertEquals(1, result.requests().size());
+      assertEquals("https://example.com/api/items", result.requests().get(0).request().url());
+    }
+
+    @Test
+    void shouldDropFirstLoadRequestsToHostsOutsideScope() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home")
+              .loadRequest("home", "/api/items")
+              .loadRequest("home", "https://tracker.other.com/collect");
+
+      var result = crawl(fake);
+
+      assertEquals(1, result.pageRequests().size());
+      assertEquals("https://example.com/api/items", result.pageRequests().get(0).request().url());
     }
 
     @Test

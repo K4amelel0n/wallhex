@@ -5,6 +5,7 @@ import wallhex.crawler.model.CapturedRequest;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ExecutionError;
+import wallhex.crawler.model.FormTarget;
 
 public sealed interface CrawlEvent {
 
@@ -49,6 +50,22 @@ public sealed interface CrawlEvent {
     public PageRequestsCaptured {
       requireNotBlank(pageUrl, "pageUrl");
       requests = copyOf(requests, "requests");
+    }
+  }
+
+  record FormsDiscovered(CrawlTask task, List<FormTarget> forms) implements CrawlEvent {
+
+    public FormsDiscovered {
+      requireNotNull(task, "task");
+      forms = copyOf(forms, "forms");
+    }
+  }
+
+  record PageFormsDiscovered(String pageUrl, List<FormTarget> forms) implements CrawlEvent {
+
+    public PageFormsDiscovered {
+      requireNotBlank(pageUrl, "pageUrl");
+      forms = copyOf(forms, "forms");
     }
   }
 

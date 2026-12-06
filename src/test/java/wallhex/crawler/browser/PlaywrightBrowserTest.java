@@ -36,10 +36,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
-import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickOutcome;
 import wallhex.crawler.model.ElementTarget;
 
 public class PlaywrightBrowserTest {
@@ -114,7 +114,31 @@ public class PlaywrightBrowserTest {
       try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
         browser.navigate(htmlUrl(html));
 
-        assertFalse(browser.observe().dom().contains("id=\"dialog\""));
+        assertFalse(browser.page().content().contains("id=\"dialog\""));
+      }
+    }
+
+    @Test
+    void shouldDismissCookieBannerAfterNavigation() {
+      String html =
+          """
+          <div class="cc-window">
+            <a class="cc-btn cc-dismiss" role="button" tabindex="0"
+               onclick="document.querySelector('.cc-window').remove()">Dismiss</a>
+          </div>
+          """;
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(htmlUrl(html));
+
+        assertFalse(browser.page().content().contains("cc-window"));
+      }
+    }
+
+    @Test
+    void shouldNotFailWhenNoOverlayIsPresent() {
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        assertDoesNotThrow(() -> browser.navigate(htmlUrl("<p>plain</p>")));
       }
     }
 
@@ -131,11 +155,11 @@ public class PlaywrightBrowserTest {
       try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
         browser.navigate(url);
         browser.click(new ElementTarget("button[id=\"add\"]", "add", "Add"));
-        assertTrue(browser.observe().dom().contains("id=\"added\""));
+        assertTrue(browser.page().content().contains("id=\"added\""));
 
         browser.navigate(url);
 
-        assertFalse(browser.observe().dom().contains("id=\"added\""));
+        assertFalse(browser.page().content().contains("id=\"added\""));
       }
     }
 
@@ -151,11 +175,11 @@ public class PlaywrightBrowserTest {
       try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
         browser.navigate(page + "#/other");
         browser.click(new ElementTarget("button[id=\"add\"]", "add", "Add"));
-        assertTrue(browser.observe().dom().contains("id=\"added\""));
+        assertTrue(browser.page().content().contains("id=\"added\""));
 
         browser.navigate(page + "#/");
 
-        assertFalse(browser.observe().dom().contains("id=\"added\""));
+        assertFalse(browser.page().content().contains("id=\"added\""));
       }
     }
   }
@@ -171,7 +195,7 @@ public class PlaywrightBrowserTest {
         BrowserObservation observation = browser.observe();
         assertNotNull(observation);
         assertEquals(url, observation.url());
-        assertEquals("<html><head></head><body>Hello</body></html>", observation.dom());
+        assertEquals("<html><head></head><body>Hello</body></html>", browser.page().content());
       }
     }
 
@@ -192,7 +216,7 @@ public class PlaywrightBrowserTest {
         String url = htmlUrl(html);
         ElementTarget elementTarget =
             new ElementTarget(
-                "button[id=\"login-btn\"]", url + "|button|login-btn||Zaloguj się", "Zaloguj się");
+                "button[id=\"login-btn\"]", "button|login-btn||Zaloguj się", "Zaloguj się");
 
         browser.navigate(url);
         BrowserObservation observation = browser.observe();
@@ -313,8 +337,7 @@ public class PlaywrightBrowserTest {
 
         browser.navigate(htmlUrl(html));
         browser.click(elementTarget);
-        BrowserObservation observation = browser.observe();
-        assertTrue(observation.dom().contains("<p id=\"status\">pierwszy</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">pierwszy</p>"));
       }
     }
 
@@ -341,8 +364,7 @@ public class PlaywrightBrowserTest {
         browser.navigate(htmlUrl(html));
 
         assertThrows(IllegalArgumentException.class, () -> browser.click(elementTarget));
-        BrowserObservation observation = browser.observe();
-        assertTrue(observation.dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -369,8 +391,7 @@ public class PlaywrightBrowserTest {
         TargetNotClickableException ex =
             assertThrows(TargetNotClickableException.class, () -> browser.click(elementTarget));
         assertEquals(TargetNotClickableReason.NOT_FOUND, ex.reason());
-        BrowserObservation observation = browser.observe();
-        assertTrue(observation.dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -401,9 +422,7 @@ public class PlaywrightBrowserTest {
 
         assertEquals(TargetNotClickableReason.AMBIGUOUS, ex.reason());
 
-        BrowserObservation postClickObservation = browser.observe();
-
-        assertTrue(postClickObservation.dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -428,7 +447,7 @@ public class PlaywrightBrowserTest {
             assertThrows(TargetNotClickableException.class, () -> browser.click(hidden));
 
         assertEquals(TargetNotClickableReason.NOT_VISIBLE, ex.reason());
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -451,7 +470,7 @@ public class PlaywrightBrowserTest {
             assertThrows(TargetNotClickableException.class, () -> browser.click(disabled));
 
         assertEquals(TargetNotClickableReason.DISABLED, ex.reason());
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -487,7 +506,27 @@ public class PlaywrightBrowserTest {
             assertThrows(TargetNotClickableException.class, () -> browser.click(editTarget));
 
         assertEquals(TargetNotClickableReason.TEXT_MISMATCH, ex.reason());
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
+      }
+    }
+
+    @Test
+    void shouldClickWhenOnlyNumberInNameChanged() {
+      String html =
+          """
+          <button onclick="this.textContent = 'Your Basket ' + (parseInt(this.textContent.split(' ')[2]) + 1)">Your Basket 0</button>
+          """;
+
+      try (PlaywrightBrowser browser = new PlaywrightBrowser(buttonsOnly())) {
+        browser.navigate(htmlUrl(html));
+        ElementTarget before = browser.observe().interactionCandidates().getFirst();
+
+        browser.click(before);
+        ElementTarget after = browser.observe().interactionCandidates().getFirst();
+
+        assertEquals("Your Basket 1", after.expectedText());
+        assertEquals(before.identityKey(), after.identityKey());
+        assertDoesNotThrow(() -> browser.click(before));
       }
     }
 
@@ -519,7 +558,7 @@ public class PlaywrightBrowserTest {
 
         browser.click(second);
 
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">drugi</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">drugi</p>"));
       }
     }
 
@@ -548,7 +587,7 @@ public class PlaywrightBrowserTest {
 
         browser.click(target);
 
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">klik</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">klik</p>"));
       }
     }
 
@@ -568,11 +607,12 @@ public class PlaywrightBrowserTest {
         browser.navigate(serverUrl(server));
         ElementTarget button = browser.observe().interactionCandidates().getFirst();
 
-        ActionResult result = browser.click(button);
+        ClickOutcome result = browser.click(button);
 
         assertEquals(
             List.of(new CapturedRequest(serverUrl(server) + "api/items", "POST", "q=1", "fetch")),
-            result.requests());
+            withoutHeaders(result.requests()));
+        assertTrue(result.requests().getFirst().headers().containsKey("content-type"));
       } finally {
         server.stop(0);
       }
@@ -581,8 +621,6 @@ public class PlaywrightBrowserTest {
     @Test
     void shouldReportPreciseReasonWhenElementChangesDuringChecks() {
 
-      // The page wraps the visibility helper so the button hides itself right after the first
-      // check: the guards pass, discover finds nothing, and the re-run guards see it hidden.
       String html =
           """
           <button id="target"
@@ -609,7 +647,7 @@ public class PlaywrightBrowserTest {
             assertThrows(TargetNotClickableException.class, () -> browser.click(target));
 
         assertEquals(TargetNotClickableReason.NOT_VISIBLE, ex.reason());
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -645,7 +683,7 @@ public class PlaywrightBrowserTest {
         assertTrue(
             elapsed.compareTo(Duration.ofSeconds(5)) < 0,
             "click took " + elapsed.toMillis() + " ms, expected the configured short timeout");
-        assertTrue(browser.observe().dom().contains("<p id=\"status\">brak kliknięcia</p>"));
+        assertTrue(browser.page().content().contains("<p id=\"status\">brak kliknięcia</p>"));
       }
     }
 
@@ -665,14 +703,15 @@ public class PlaywrightBrowserTest {
         browser.navigate(serverUrl(server));
         ElementTarget link = browser.observe().interactionCandidates().getFirst();
 
-        ActionResult result = browser.click(link);
+        ClickOutcome result = browser.click(link);
 
         String nextUrl = serverUrl(server) + "next";
         BrowserObservation observation = browser.observe();
         assertEquals(nextUrl, observation.url());
-        assertTrue(observation.dom().contains(NEXT_PAGE));
+        assertTrue(browser.page().content().contains(NEXT_PAGE));
         assertEquals(
-            List.of(new CapturedRequest(nextUrl, "GET", null, "document")), result.requests());
+            List.of(new CapturedRequest(nextUrl, "GET", null, "document")),
+            withoutHeaders(result.requests()));
       } finally {
         server.stop(0);
       }
@@ -724,6 +763,12 @@ public class PlaywrightBrowserTest {
         Arguments.of("links only", List.of("a[href]"), List.of("Dalej")),
         Arguments.of(
             "buttons and links", List.of("button", "a[href]"), List.of("Zaloguj się", "Dalej")));
+  }
+
+  private static List<CapturedRequest> withoutHeaders(List<CapturedRequest> requests) {
+    return requests.stream()
+        .map(r -> new CapturedRequest(r.url(), r.method(), r.body(), r.resourceType()))
+        .toList();
   }
 
   private BrowserConfig buttonsOnly() {
