@@ -1,0 +1,94 @@
+package wallhex.evaluation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
+
+public class HarReaderTest {
+
+  @TempDir Path dir;
+
+  @Nested
+  class Read {
+
+    @Test
+    void shouldReadStatusHeadersLengthAndDuration() throws IOException {
+      Path har =
+          har(
+              """
+              {"request":{"method":"GET","url":"http://app.test/a"},
+               "response":{"status":200,
+                 "headers":[{"name":"Content-Type","value":"application/json"}],
+                 "content":{"size":42},"bodySize":10},
+               "time":12.5}
+              """);
+
+      CapturedResponse response = onlyRequest(har).response();
+
+      assertEquals(
+          new CapturedResponse(200, Map.of("content-type", "application/json"), 42, 12.5),
+          response);
+    }
+
+    @Test
+    void shouldFallBackToBodySizeWhenContentSizeIsMissing() throws IOException {
+      Path har =
+          har(
+              """
+              {"request":{"method":"GET","url":"http://app.test/a"},
+               "response":{"status":200,"headers":[],"bodySize":7},"time":1}
+              """);
+
+      assertEquals(7, onlyRequest(har).response().length());
+    }
+
+    @Test
+    void shouldMarkLengthAndDurationUnknownWhenAbsent() throws IOException {
+      Path har =
+          har(
+              """
+              {"request":{"method":"GET","url":"http://app.test/a"},
+               "response":{"status":204,"headers":[]}}
+              """);
+
+      CapturedResponse response = onlyRequest(har).response();
+
+      assertEquals(CapturedResponse.UNKNOWN, response.length());
+      assertEquals(-1, response.durationMs());
+    }
+
+    @Test
+    void shouldLeaveResponseEmptyWhenStatusIsZero() throws IOException {
+      Path har =
+          har(
+              """
+              {"request":{"method":"GET","url":"http://app.test/a"},
+               "response":{"status":0,"headers":[]}}
+              """);
+
+      assertNull(onlyRequest(har).response());
+    }
+  }
+
+  private Path har(String entry) throws IOException {
+    Path file = dir.resolve("test.har");
+    Files.writeString(file, "{\"log\":{\"entries\":[" + entry + "]}}");
+    return file;
+  }
+
+  private static CapturedRequest onlyRequest(Path har) throws IOException {
+    List<CapturedRequest> requests = HarReader.read(har);
+    assertEquals(1, requests.size());
+    return requests.getFirst();
+  }
+}

@@ -12,6 +12,7 @@ import java.util.StringJoiner;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
 
 public final class HarReader {
 
@@ -36,9 +37,28 @@ public final class HarReader {
               method,
               bodyOf(request.path("postData")),
               UNKNOWN_RESOURCE_TYPE,
-              headersOf(request.path("headers"))));
+              headersOf(request.path("headers")),
+              responseOf(entry)));
     }
     return requests;
+  }
+
+  private static CapturedResponse responseOf(JsonNode entry) {
+    JsonNode response = entry.path("response");
+    int status = response.path("status").asInt(0);
+    if (status == 0) {
+      return null;
+    }
+    return new CapturedResponse(
+        status,
+        headersOf(response.path("headers")),
+        lengthOf(response),
+        entry.path("time").asDouble(-1));
+  }
+
+  private static long lengthOf(JsonNode response) {
+    long contentSize = response.path("content").path("size").asLong(-1);
+    return contentSize >= 0 ? contentSize : response.path("bodySize").asLong(-1);
   }
 
   private static Map<String, String> headersOf(JsonNode headers) {
