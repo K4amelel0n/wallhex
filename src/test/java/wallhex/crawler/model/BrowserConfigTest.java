@@ -174,8 +174,8 @@ public class BrowserConfigTest {
     }
 
     @Test
-    void shouldUseThreeSecondClickTimeout() {
-      assertEquals(Duration.ofSeconds(3), BrowserConfig.defaults().clickTimeout());
+    void shouldUseOneSecondClickTimeout() {
+      assertEquals(Duration.ofSeconds(1), BrowserConfig.defaults().clickTimeout());
     }
   }
 
