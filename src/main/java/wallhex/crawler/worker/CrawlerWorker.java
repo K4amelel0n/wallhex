@@ -1,6 +1,7 @@
 package wallhex.crawler.worker;
 
 import com.microsoft.playwright.PlaywrightException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -13,6 +14,9 @@ import wallhex.crawler.event.CrawlListener;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserObservation;
+import wallhex.crawler.model.ClickEffect;
+import wallhex.crawler.model.ClickOutcome;
+import wallhex.crawler.model.CrawlState;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
@@ -24,8 +28,22 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
 
   private final PlaywrightBrowser browser;
 
-  private String lastObservedUrl;
-  private boolean pageDirty;
+  private CrawlState state;
+
+  private record Plan(boolean reload, List<ElementTarget> replay) {
+
+    static Plan clickNow() {
+      return new Plan(false, List.of());
+    }
+
+    static Plan replay(List<ElementTarget> actions) {
+      return new Plan(false, actions);
+    }
+
+    static Plan reload(List<ElementTarget> actions) {
+      return new Plan(true, actions);
+    }
+  }
 
   public CrawlerWorker(PlaywrightBrowser browser) {
     if (browser == null) {
@@ -38,8 +56,9 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
   public BrowserObservation open(String url, CrawlListener listener) {
     ActionResult loaded = browser.navigate(url);
     BrowserObservation observation = browser.observe();
-    lastObservedUrl = observation.url();
-    pageDirty = false;
+    state =
+        new CrawlState(
+            observation.url(), List.of(), identityKeys(observation.interactionCandidates()));
     listener.onEvent(new CrawlEvent.PageRequestsCaptured(observation.url(), loaded.requests()));
     emitPageForms(observation.url(), browser.discoverForms(), listener);
     return observation;
@@ -47,8 +66,8 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
 
   @Override
   public void execute(CrawlTask task, ReplayPath path, CrawlListener listener) {
-    boolean reload = needsReload(path);
-    if (reload) {
+    Plan plan = plan(task, path);
+    if (plan.reload()) {
       ActionResult loaded;
       try {
         loaded = browser.navigate(path.startUrl());
@@ -57,51 +76,51 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
         return;
       }
       listener.onEvent(new CrawlEvent.PageRequestsCaptured(path.startUrl(), loaded.requests()));
-      try {
-        for (ElementTarget action : path.actions()) {
-          browser.click(action);
-        }
-      } catch (RuntimeException e) {
-        fail(task, ErrorKind.PREREQUISITE_FAILED, e, listener);
-        return;
-      }
-      pageDirty = !path.actions().isEmpty();
     }
-    boolean reachedWithoutReload = !reload;
+    try {
+      for (ElementTarget action : plan.replay()) {
+        browser.replayClick(action);
+      }
+    } catch (RuntimeException e) {
+      fail(task, ErrorKind.PREREQUISITE_FAILED, e, listener);
+      return;
+    }
+    boolean reachedWithoutReload = !plan.reload();
+    String baseUrl = plan.reload() || !plan.replay().isEmpty() ? path.startUrl() : state.url();
+    List<ElementTarget> basePath =
+        plan.reload() || !plan.replay().isEmpty() ? path.actions() : state.path();
 
     try {
-      BrowserObservation beforeClick = browser.observe();
-      Set<String> before = identityKeys(beforeClick.interactionCandidates());
       Set<FormTarget> formsBefore = new HashSet<>(browser.discoverForms());
 
-      ActionResult result = browser.click(task.action());
+      ClickOutcome result = browser.click(task.action());
       listener.onEvent(new CrawlEvent.RequestsCaptured(task, result.requests()));
-      BrowserObservation after = browser.observe();
+      BrowserObservation beforeClick = result.before();
+      BrowserObservation after = result.after();
       List<FormTarget> formsAfter = browser.discoverForms();
 
-      if (!sameUrl(after.url(), beforeClick.url())) {
+      if (result.outcome() == ClickEffect.NAVIGATION) {
         listener.onEvent(new CrawlEvent.NavigationOccurred(task, beforeClick.url(), after.url()));
         listener.onEvent(new CrawlEvent.PageObserved(after.url(), after.interactionCandidates()));
         emitPageForms(after.url(), formsAfter, listener);
-        pageDirty = true;
       } else {
-        List<ElementTarget> revealed =
-            after.interactionCandidates().stream()
-                .filter(candidate -> !before.contains(candidate.identityKey()))
-                .toList();
-        if (!revealed.isEmpty()) {
-          listener.onEvent(new CrawlEvent.ComponentsRevealed(task, after.url(), revealed));
+        if (result.outcome() == ClickEffect.DOM_CHANGED) {
+          Set<String> before = identityKeys(beforeClick.interactionCandidates());
+          List<ElementTarget> revealed =
+              after.interactionCandidates().stream()
+                  .filter(candidate -> !before.contains(candidate.identityKey()))
+                  .toList();
+          if (!revealed.isEmpty()) {
+            listener.onEvent(new CrawlEvent.ComponentsRevealed(task, after.url(), revealed));
+          }
         }
         List<FormTarget> revealedForms =
             formsAfter.stream().filter(form -> !formsBefore.contains(form)).toList();
         if (!revealedForms.isEmpty()) {
           listener.onEvent(new CrawlEvent.FormsDiscovered(task, revealedForms));
         }
-        if (!identityKeys(after.interactionCandidates()).equals(before)) {
-          pageDirty = true;
-        }
       }
-      lastObservedUrl = after.url();
+      state = nextState(task, result, baseUrl, basePath);
       listener.onEvent(new CrawlEvent.TaskFinished(task, reachedWithoutReload));
     } catch (TargetNotClickableException e) {
       fail(task, ErrorKind.TARGET_NOT_CLICKABLE, e, listener);
@@ -119,8 +138,43 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
     }
   }
 
-  private boolean needsReload(ReplayPath path) {
-    return pageDirty || !path.actions().isEmpty() || !sameUrl(lastObservedUrl, path.startUrl());
+  private Plan plan(CrawlTask task, ReplayPath path) {
+    if (state == null || !sameUrl(state.url(), path.startUrl())) {
+      return Plan.reload(path.actions());
+    }
+    if (state.visibleKeys().contains(task.action().identityKey())) {
+      return Plan.clickNow();
+    }
+    if (isPrefix(state.path(), path.actions())) {
+      return Plan.replay(path.actions().subList(state.path().size(), path.actions().size()));
+    }
+    return Plan.reload(path.actions());
+  }
+
+  private static boolean isPrefix(List<ElementTarget> prefix, List<ElementTarget> actions) {
+    if (prefix.size() > actions.size()) {
+      return false;
+    }
+    for (int i = 0; i < prefix.size(); i++) {
+      if (!prefix.get(i).identityKey().equals(actions.get(i).identityKey())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static CrawlState nextState(
+      CrawlTask task, ClickOutcome outcome, String baseUrl, List<ElementTarget> basePath) {
+    Set<String> visible = identityKeys(outcome.after().interactionCandidates());
+    return switch (outcome.outcome()) {
+      case NAVIGATION -> new CrawlState(outcome.after().url(), List.of(), visible);
+      case DOM_CHANGED -> {
+        List<ElementTarget> path = new ArrayList<>(basePath);
+        path.add(task.action());
+        yield new CrawlState(baseUrl, path, visible);
+      }
+      case REQUESTS_ONLY, NO_EFFECT -> new CrawlState(baseUrl, basePath, visible);
+    };
   }
 
   private static boolean sameUrl(String a, String b) {
@@ -132,8 +186,7 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
   }
 
   private void fail(CrawlTask task, ErrorKind kind, Exception cause, CrawlListener listener) {
-    pageDirty = true;
-    lastObservedUrl = null;
+    state = null;
     String message = cause.getMessage();
     if (message == null || message.isBlank()) {
       message = cause.getClass().getSimpleName();

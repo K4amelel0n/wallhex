@@ -16,10 +16,9 @@ public final class ElementIdentity {
     return name == null ? "" : DIGITS.matcher(name).replaceAll("#");
   }
 
-  public static String identityKey(String pageUrl, ObservedElement element) {
+  public static String identityKey(ObservedElement element) {
     return String.join(
         SEPARATOR,
-        normalizeUrl(pageUrl),
         element.tagName(),
         element.hasStableId() ? element.id() : "",
         normalizeUrl(element.href()),

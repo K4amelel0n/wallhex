@@ -34,15 +34,15 @@ class ElementIdentityTest {
     @Test
     void shouldIgnoreChangingNumberInName() {
       assertEquals(
-          ElementIdentity.identityKey("http://x/", button("Your Basket 0")),
-          ElementIdentity.identityKey("http://x/", button("Your Basket 5")));
+          ElementIdentity.identityKey(button("Your Basket 0")),
+          ElementIdentity.identityKey(button("Your Basket 5")));
     }
 
     @Test
     void shouldDifferWhenWordsDiffer() {
       assertNotEquals(
-          ElementIdentity.identityKey("http://x/", button("Your Basket 0")),
-          ElementIdentity.identityKey("http://x/", button("Your Wishlist 0")));
+          ElementIdentity.identityKey(button("Your Basket 0")),
+          ElementIdentity.identityKey(button("Your Wishlist 0")));
     }
   }
 }

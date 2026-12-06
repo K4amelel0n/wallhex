@@ -192,7 +192,7 @@ class FakeTaskExecutor implements TaskExecutor {
                       hrefs.get(id + ":" + button));
                 })
             .toList();
-    return new BrowserObservation(page.url(), "", candidates);
+    return new BrowserObservation(page.url(), candidates);
   }
 
   static ElementTarget target(String button) {
