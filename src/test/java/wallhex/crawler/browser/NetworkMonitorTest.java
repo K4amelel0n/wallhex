@@ -1,6 +1,7 @@
 package wallhex.crawler.browser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.doAnswer;
@@ -11,9 +12,14 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Request;
+import com.microsoft.playwright.Response;
+import com.microsoft.playwright.options.Timing;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
 
 public class NetworkMonitorTest {
 
@@ -113,6 +120,58 @@ public class NetworkMonitorTest {
 
       assertEquals(List.of(), captured);
       assertTrue(elapsedMs < CAP_MS, "elapsed " + elapsedMs + " ms, expected less than the cap");
+    }
+  }
+
+  @Nested
+  class ResponseData {
+
+    @Test
+    void shouldCaptureStatusHeadersLengthAndDuration() {
+      Request request = request("fetch");
+      Response response = response(200, Map.of("content-type", "application/json"), "abcd");
+      when(request.existingResponse()).thenReturn(response);
+      when(request.timing()).thenReturn(timingEndingAt(42.5));
+
+      List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
+
+      assertEquals(
+          new CapturedResponse(200, Map.of("content-type", "application/json"), 4, 42.5),
+          captured.getFirst().response());
+    }
+
+    @Test
+    void shouldLeaveResponseEmptyWhenNoneArrived() {
+      Request request = request("fetch");
+
+      List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
+
+      assertNull(captured.getFirst().response());
+    }
+
+    @Test
+    void shouldMarkLengthUnknownWhenBodyIsUnavailable() {
+      Request request = request("fetch");
+      Response response = response(302, Map.of(), "");
+      when(response.body()).thenThrow(new PlaywrightException("redirect"));
+      when(request.existingResponse()).thenReturn(response);
+      when(request.timing()).thenReturn(timingEndingAt(10));
+
+      List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
+
+      assertEquals(CapturedResponse.UNKNOWN, captured.getFirst().response().length());
+    }
+
+    @Test
+    void shouldMarkDurationUnknownWhenTimingIsNotAvailable() {
+      Request request = request("fetch");
+      Response response = response(200, Map.of(), "a");
+      when(request.existingResponse()).thenReturn(response);
+      when(request.timing()).thenReturn(timingEndingAt(-1));
+
+      List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
+
+      assertEquals(-1, captured.getFirst().response().durationMs());
     }
   }
 
@@ -282,6 +341,20 @@ public class NetworkMonitorTest {
     long start = System.nanoTime();
     action.run();
     return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+  }
+
+  private static Response response(int status, Map<String, String> headers, String body) {
+    Response response = mock(Response.class);
+    when(response.status()).thenReturn(status);
+    when(response.allHeaders()).thenReturn(headers);
+    when(response.body()).thenReturn(body.getBytes(StandardCharsets.UTF_8));
+    return response;
+  }
+
+  private static Timing timingEndingAt(double responseEnd) {
+    Timing timing = new Timing();
+    timing.responseEnd = responseEnd;
+    return timing;
   }
 
   private static Request request(String resourceType) {

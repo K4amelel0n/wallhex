@@ -3,6 +3,8 @@ package wallhex.crawler.browser;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Request;
+import com.microsoft.playwright.Response;
+import com.microsoft.playwright.options.Timing;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -15,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
 
 class NetworkMonitor {
 
@@ -147,7 +150,38 @@ class NetworkMonitor {
         request.method(),
         request.postData(),
         request.resourceType(),
-        headersOf(request));
+        headersOf(request),
+        responseOf(request));
+  }
+
+  private static CapturedResponse responseOf(Request request) {
+    Response response = request.existingResponse();
+    if (response == null) {
+      return null;
+    }
+    return new CapturedResponse(
+        response.status(), responseHeadersOf(response), lengthOf(response), durationOf(request));
+  }
+
+  private static Map<String, String> responseHeadersOf(Response response) {
+    try {
+      return response.allHeaders();
+    } catch (PlaywrightException e) {
+      return response.headers();
+    }
+  }
+
+  private static long lengthOf(Response response) {
+    try {
+      return response.body().length;
+    } catch (PlaywrightException e) {
+      return CapturedResponse.UNKNOWN;
+    }
+  }
+
+  private static double durationOf(Request request) {
+    Timing timing = request.timing();
+    return timing == null || timing.responseEnd < 0 ? -1 : timing.responseEnd;
   }
 
   private static Map<String, String> headersOf(Request request) {
