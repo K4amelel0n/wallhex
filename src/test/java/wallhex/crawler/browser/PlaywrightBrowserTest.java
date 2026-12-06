@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -36,11 +37,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
+import wallhex.crawler.form.FormValueGenerator;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickEffect;
 import wallhex.crawler.model.ClickOutcome;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormTarget;
 
 public class PlaywrightBrowserTest {
 
@@ -712,6 +716,188 @@ public class PlaywrightBrowserTest {
         assertEquals(
             List.of(new CapturedRequest(nextUrl, "GET", null, "document")),
             withoutHeaders(result.requests()));
+      } finally {
+        server.stop(0);
+      }
+    }
+  }
+
+  @Nested
+  class Submit {
+
+    private static final String SIGNUP_FORM =
+        """
+        <form id="signup" action="/next" method="post">
+          <input type="hidden" name="token" value="abc123">
+          <input type="text" name="nick" required maxlength="4">
+          <input type="email" name="mail" required>
+          <select name="role">
+            <option value="">Choose</option>
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input type="radio" name="plan" value="free">
+          <input type="radio" name="plan" value="pro">
+          <input type="checkbox" name="terms" value="yes">
+          <button>Sign up</button>
+        </form>
+        """;
+
+    private ClickOutcome submitFirstForm(PlaywrightBrowser browser, HttpServer server) {
+      browser.navigate(serverUrl(server));
+      FormTarget form = browser.discoverForms().getFirst();
+      return browser.submit(form, FormValueGenerator.generate(form));
+    }
+
+    private static CapturedRequest postToNext(ClickOutcome outcome) {
+      return outcome.requests().stream()
+          .filter(r -> r.method().equals("POST") && r.url().endsWith("/next"))
+          .findFirst()
+          .orElseThrow();
+    }
+
+    @Test
+    void shouldSendGeneratedValuesAndKeepHiddenValue() throws IOException {
+      HttpServer server = startServer(SIGNUP_FORM);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+
+        ClickOutcome result = submitFirstForm(browser, server);
+
+        assertEquals(
+            "token=abc123&nick=test&mail=test%40example.com&role=user&plan=free&terms=yes",
+            postToNext(result).body());
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldReportNavigationToTheTargetPage() throws IOException {
+      HttpServer server = startServer(SIGNUP_FORM);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+
+        ClickOutcome result = submitFirstForm(browser, server);
+
+        assertEquals(ClickEffect.NAVIGATION, result.outcome());
+        assertEquals(serverUrl(server) + "next", result.after().url());
+        assertTrue(browser.page().content().contains(NEXT_PAGE));
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldSubmitFormWithoutSubmitControl() throws IOException {
+      String html =
+          """
+          <form action="/next" method="post"><input type="text" name="q"></form>
+          """;
+      HttpServer server = startServer(html);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+
+        ClickOutcome result = submitFirstForm(browser, server);
+
+        assertEquals("q=test", postToNext(result).body());
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldSubmitWithRequestSubmitWhenSubmitButtonIsDisabled() throws IOException {
+      String html =
+          """
+          <form action="/next" method="post">
+            <input type="text" name="q">
+            <button disabled>Send</button>
+          </form>
+          """;
+      HttpServer server = startServer(html);
+      try (PlaywrightBrowser browser =
+          new PlaywrightBrowser(
+              BrowserConfig.defaults().withClickTimeout(Duration.ofSeconds(30)))) {
+
+        long start = System.nanoTime();
+        ClickOutcome result = submitFirstForm(browser, server);
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+        assertEquals("q=test", postToNext(result).body());
+        assertTrue(
+            elapsed.compareTo(Duration.ofSeconds(10)) < 0,
+            "took " + elapsed.toMillis() + " ms, should not wait for the disabled button");
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldSendNothingWhenBrowserValidationFails() throws IOException {
+      String html =
+          """
+          <form action="/next" method="post">
+            <input type="text" name="code" required pattern="[A-Z]{3}[0-9]{2}">
+            <button>Send</button>
+          </form>
+          """;
+      HttpServer server = startServer(html);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+
+        ClickOutcome result = submitFirstForm(browser, server);
+
+        assertEquals(ClickEffect.NO_EFFECT, result.outcome());
+        assertTrue(result.requests().stream().noneMatch(r -> r.method().equals("POST")));
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldSkipFieldThatIsNotOnThePage() throws IOException {
+      HttpServer server = startServer(SIGNUP_FORM);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(serverUrl(server));
+        FormTarget form = browser.discoverForms().getFirst();
+
+        ClickOutcome result =
+            browser.submit(
+                form, Map.of("nick", "abcd", "mail", "a@b.c", "role", "user", "ghost", "boo"));
+
+        assertEquals("token=abc123&nick=abcd&mail=a%40b.c&role=user", postToNext(result).body());
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldRejectFormWithoutSelector() throws IOException {
+      HttpServer server = startServer(SIGNUP_FORM);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(serverUrl(server));
+        FormTarget located = browser.discoverForms().getFirst();
+        FormTarget anonymous =
+            new FormTarget(
+                located.action(),
+                located.method(),
+                located.enctype(),
+                located.fields(),
+                null,
+                null);
+
+        assertThrows(IllegalArgumentException.class, () -> browser.submit(anonymous, Map.of()));
+      } finally {
+        server.stop(0);
+      }
+    }
+
+    @Test
+    void shouldFailWhenFormIsNotOnThePage() throws IOException {
+      HttpServer server = startServer(SIGNUP_FORM);
+      try (PlaywrightBrowser browser = new PlaywrightBrowser()) {
+        browser.navigate(serverUrl(server));
+        FormTarget form = browser.discoverForms().getFirst();
+        browser.navigate(htmlUrl("<p>other</p>"));
+
+        assertThrows(TargetNotClickableException.class, () -> browser.submit(form, Map.of()));
       } finally {
         server.stop(0);
       }
