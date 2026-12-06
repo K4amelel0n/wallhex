@@ -62,7 +62,20 @@ public class ClientGraph {
       return;
     }
     causalEdges.add(new CausalEdge(causeKey, revealedKey));
-    primaryCause.putIfAbsent(revealedKey, causeKey);
+    if (!isSelfOrAncestor(revealedKey, causeKey)) {
+      primaryCause.putIfAbsent(revealedKey, causeKey);
+    }
+  }
+
+  private boolean isSelfOrAncestor(ComponentKey candidate, ComponentKey component) {
+    ComponentKey current = component;
+    while (current != null) {
+      if (current.equals(candidate)) {
+        return true;
+      }
+      current = primaryCause.get(current);
+    }
+    return false;
   }
 
   public ReplayPath replayPathTo(String pageUrl, ElementTarget target) {
@@ -84,6 +97,14 @@ public class ClientGraph {
     }
     Collections.reverse(actions);
     return new ReplayPath(pages.get(UrlNormalizer.normalizeUrl(pageUrl)), actions);
+  }
+
+  public ReplayPath replayPathToPage(String pageUrl) {
+    String startUrl = pages.get(UrlNormalizer.normalizeUrl(pageUrl));
+    if (startUrl == null) {
+      throw new IllegalArgumentException("Unknown page: " + pageUrl);
+    }
+    return new ReplayPath(startUrl, List.of());
   }
 
   public int pageCount() {

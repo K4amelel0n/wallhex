@@ -159,6 +159,34 @@ class ClientGraphTest {
   }
 
   @Nested
+  class ReplayPathToPage {
+
+    @Test
+    void shouldReturnPageUrlWithoutActions() {
+      graph.addPage(PRODUCTS);
+
+      ReplayPath path = graph.replayPathToPage(PRODUCTS);
+
+      assertEquals(PRODUCTS, path.startUrl());
+      assertTrue(path.actions().isEmpty());
+    }
+
+    @Test
+    void shouldKeepFirstRawUrlAsStartUrl() {
+      graph.addPage("https://example.com/products?id=1");
+
+      assertEquals(
+          "https://example.com/products?id=1",
+          graph.replayPathToPage("https://example.com/products?id=5").startUrl());
+    }
+
+    @Test
+    void shouldRejectUnknownPage() {
+      assertThrows(IllegalArgumentException.class, () -> graph.replayPathToPage(PRODUCTS));
+    }
+  }
+
+  @Nested
   class ReplayPathTo {
 
     @Test
@@ -238,14 +266,35 @@ class ClientGraphTest {
     }
 
     @Test
-    void shouldNotHangOnCausalCycle() {
+    void shouldKeepPathAcyclicWhenTwoComponentsRevealEachOther() {
       graph.addCausalEdge(HOME, MENU, SETTINGS);
       graph.addCausalEdge(HOME, SETTINGS, MENU);
 
       assertTimeoutPreemptively(
           Duration.ofSeconds(5),
-          () ->
-              assertThrows(IllegalStateException.class, () -> graph.replayPathTo(HOME, SETTINGS)));
+          () -> {
+            assertEquals(List.of(MENU), graph.replayPathTo(HOME, SETTINGS).actions());
+            assertTrue(graph.replayPathTo(HOME, MENU).actions().isEmpty());
+          });
+    }
+
+    @Test
+    void shouldKeepPathAcyclicWhenCycleIsLonger() {
+      graph.addCausalEdge(HOME, MENU, SETTINGS);
+      graph.addCausalEdge(HOME, SETTINGS, SUB);
+      graph.addCausalEdge(HOME, SUB, MENU);
+
+      assertEquals(List.of(MENU, SETTINGS), graph.replayPathTo(HOME, SUB).actions());
+      assertTrue(graph.replayPathTo(HOME, MENU).actions().isEmpty());
+    }
+
+    @Test
+    void shouldStillAddCauseForComponentOutsideTheCycle() {
+      graph.addCausalEdge(HOME, MENU, SETTINGS);
+      graph.addCausalEdge(HOME, SETTINGS, MENU);
+      graph.addCausalEdge(HOME, SETTINGS, SUB);
+
+      assertEquals(List.of(MENU, SETTINGS), graph.replayPathTo(HOME, SUB).actions());
     }
   }
 }
