@@ -44,6 +44,13 @@ public class App {
         result.counters().executedTasks(),
         result.counters().failedTasks(),
         result.counters().reloadsAvoided());
+    log.info(
+        "Found but not visited: pendingAtEnd={}, skippedByPolicy={}",
+        result.counters().pendingAtEnd(),
+        result.counters().skippedByPolicy());
+
+    log.info("Forms captured: {}", result.forms().size());
+    log.info("Forms captured on page loads: {}", result.pageForms().size());
 
     try {
       RequestsFile.write(result, requestsFile);

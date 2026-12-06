@@ -45,6 +45,7 @@ public class CrawlerEngine {
   private int executedTasks;
   private int failedTasks;
   private int reloadsAvoided;
+  private int skippedByPolicy;
 
   public CrawlerEngine(TaskExecutor executor, CrawlingPolicy policy, String rootUrl) {
     if (executor == null) {
@@ -75,6 +76,7 @@ public class CrawlerEngine {
       executedTasks = 0;
       failedTasks = 0;
       reloadsAvoided = 0;
+      skippedByPolicy = 0;
 
       log.info("Opening root {}", rootUrl);
       BrowserObservation rootObservation = executor.open(rootUrl, this::handle);
@@ -104,7 +106,8 @@ public class CrawlerEngine {
           pageRequests,
           forms,
           pageForms,
-          new CrawlCounters(executedTasks, failedTasks, reloadsAvoided));
+          new CrawlCounters(
+              executedTasks, failedTasks, reloadsAvoided, queue.pendingCount(), skippedByPolicy));
     }
   }
 
@@ -213,9 +216,13 @@ public class CrawlerEngine {
     if (!policy.isInScope(pageUrl)) {
       return;
     }
-    candidates.stream()
-        .map(candidate -> new CrawlTask(pageUrl, candidate, depth))
-        .filter(policy::canSchedule)
-        .forEach(queue::enqueue);
+    for (ElementTarget candidate : candidates) {
+      CrawlTask task = new CrawlTask(pageUrl, candidate, depth);
+      if (policy.canSchedule(task)) {
+        queue.enqueue(task);
+      } else {
+        skippedByPolicy++;
+      }
+    }
   }
 }

@@ -43,6 +43,10 @@ public class TaskQueue {
     return Optional.ofNullable(statuses.get(task.key()));
   }
 
+  public int pendingCount() {
+    return pending.size();
+  }
+
   public int executedCount() {
     return statuses.size() - pending.size();
   }
