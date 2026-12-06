@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
@@ -19,7 +20,7 @@ import wallhex.crawler.model.ExecutionError;
 class CrawlEventTest {
 
   private static final ElementTarget TARGET = new ElementTarget("#buy", "buy", "Buy");
-  private static final CrawlTask TASK = new CrawlTask("https://example.com/home", TARGET, 1);
+  private static final CrawlTask TASK = new ClickTask("https://example.com/home", TARGET, 1);
   private static final CapturedRequest REQUEST =
       new CapturedRequest("https://example.com/api", "GET", null, "xhr");
   private static final ExecutionError ERROR =

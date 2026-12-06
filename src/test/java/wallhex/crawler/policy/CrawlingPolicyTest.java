@@ -10,9 +10,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.model.SubmitControl;
+import wallhex.crawler.model.SubmitTask;
 
 class CrawlingPolicyTest {
 
@@ -24,11 +28,11 @@ class CrawlingPolicyTest {
   private CrawlingPolicy policy;
 
   private static CrawlTask task(String expectedText, int depth) {
-    return new CrawlTask(HOME, new ElementTarget("#a", "a", expectedText), depth);
+    return new ClickTask(HOME, new ElementTarget("#a", "a", expectedText), depth);
   }
 
   private static CrawlTask taskWithHref(String href) {
-    return new CrawlTask(HOME, new ElementTarget("#a", "a", "Go", href), 1);
+    return new ClickTask(HOME, new ElementTarget("#a", "a", "Go", href), 1);
   }
 
   @BeforeEach
@@ -119,6 +123,54 @@ class CrawlingPolicyTest {
     @Test
     void shouldAcceptEmptyExpectedText() {
       assertTrue(policy.canSchedule(task("", 1)));
+    }
+  }
+
+  @Nested
+  class CanScheduleSubmit {
+
+    private static SubmitTask submit(String action, String submitText, int depth) {
+      SubmitControl control = submitText == null ? null : new SubmitControl("#go", submitText);
+      var form = new FormTarget(action, "post", "", List.of(), "#f", control);
+      return new SubmitTask(HOME, form, null, depth);
+    }
+
+    @Test
+    void shouldAllowFormInScope() {
+      assertTrue(policy.canSchedule(submit("https://example.com/search", "Search", 1)));
+    }
+
+    @Test
+    void shouldAllowFormWithoutSubmitControl() {
+      assertTrue(policy.canSchedule(submit("https://example.com/search", null, 1)));
+    }
+
+    @Test
+    void shouldRejectDepthBeyondLimit() {
+      assertFalse(
+          policy.canSchedule(submit("https://example.com/search", "Search", MAX_DEPTH + 1)));
+    }
+
+    @Test
+    void shouldRejectActionOutsideScope() {
+      assertFalse(policy.canSchedule(submit("https://evil.com/search", "Search", 1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Delete account", "LOGOUT", "Sign out"})
+    void shouldRejectExcludedKeywordInSubmitText(String text) {
+      assertFalse(policy.canSchedule(submit("https://example.com/search", text, 1)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"https://example.com/logout", "https://example.com/api/Delete/7"})
+    void shouldRejectExcludedKeywordInActionPath(String action) {
+      assertFalse(policy.canSchedule(submit(action, "Send", 1)));
+    }
+
+    @Test
+    void shouldIgnoreKeywordInQueryOfAction() {
+      assertTrue(policy.canSchedule(submit("https://example.com/search?mode=delete", "Send", 1)));
     }
   }
 

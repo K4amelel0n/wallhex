@@ -10,9 +10,12 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.crawler.graph.ReplayPath;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlingConfig;
 import wallhex.crawler.model.ErrorKind;
+import wallhex.crawler.model.SubmitTask;
 import wallhex.crawler.policy.CrawlingPolicy;
 
 class CrawlerEngineTest {
@@ -273,7 +276,7 @@ class CrawlerEngineTest {
       var result = crawl(fake);
 
       assertEquals(2, result.requests().size());
-      assertEquals("load", result.requests().get(0).task().action().identityKey());
+      assertEquals("load", ((ClickTask) result.requests().get(0).task()).action().identityKey());
       assertEquals("https://example.com/api/items", result.requests().get(0).request().url());
       assertEquals("https://example.com/api/users", result.requests().get(1).request().url());
     }
@@ -404,6 +407,144 @@ class CrawlerEngineTest {
 
       assertEquals(3, result.counters().executedTasks());
       assertEquals(3, result.counters().failedTasks());
+    }
+  }
+
+  @Nested
+  class Forms {
+
+    private static String submit(String name) {
+      return FakeTaskExecutor.submitKey(name);
+    }
+
+    @Test
+    void shouldSubmitFormFoundOnTheRootPage() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home")
+              .page("done", "/done")
+              .form("home", "login")
+              .link("home", submit("login"), "done");
+
+      var result = crawl(fake);
+
+      assertEquals(1, fake.submissions().size());
+      assertEquals(1, result.counters().executedTasks());
+      assertTrue(result.graph().hasPage(fake.url("done")));
+    }
+
+    @Test
+    void shouldReplayFromThePageOfAFormFoundOnLoad() {
+      var fake = new FakeTaskExecutor().page("home", "/home").form("home", "login");
+
+      crawl(fake);
+
+      assertEquals(new ReplayPath(fake.url("home"), List.of()), fake.executions.getFirst().path());
+    }
+
+    @Test
+    void shouldRegisterRequestsOfTheSubmit() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home")
+              .form("home", "login")
+              .request("home", submit("login"), "/api/login");
+
+      var result = crawl(fake);
+
+      assertEquals(1, result.requests().size());
+      assertTrue(result.requests().getFirst().task() instanceof SubmitTask);
+      assertEquals("https://example.com/api/login", result.requests().getFirst().request().url());
+    }
+
+    @Test
+    void shouldCrawlThePageTheFormLeadsTo() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home")
+              .page("done", "/done", "next")
+              .page("end", "/end")
+              .form("home", "login")
+              .link("home", submit("login"), "done")
+              .link("done", "next", "end");
+
+      var result = crawl(fake);
+
+      assertEquals(1, fake.executionsOf("done", "next").size());
+      assertTrue(result.graph().hasPage(fake.url("end")));
+    }
+
+    @Test
+    void shouldReplayTheClickThatRevealedTheForm() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "open")
+              .form("home", "unused")
+              .revealForm("home", "open", "late");
+
+      crawl(fake);
+
+      SubmitTask late =
+          fake.submissions().stream()
+              .filter(task -> task.form().selector().equals("#late"))
+              .findFirst()
+              .orElseThrow();
+      var path =
+          fake.executions.stream()
+              .filter(execution -> execution.task() == late)
+              .findFirst()
+              .orElseThrow()
+              .path();
+      assertEquals(
+          new ReplayPath(fake.url("home"), List.of(FakeTaskExecutor.target("open"))), path);
+    }
+
+    @Test
+    void shouldSubmitTheSameFormOnlyOnce() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "go")
+              .page("other", "/other")
+              .form("home", "login")
+              .form("other", "login")
+              .link("home", "go", "other");
+
+      crawl(fake);
+
+      assertEquals(1, fake.submissions().size());
+    }
+
+    @Test
+    void shouldNotScheduleFormWithoutSelector() {
+      var fake = new FakeTaskExecutor().page("home", "/home").formWithoutSelector("home", "login");
+
+      var result = crawl(fake);
+
+      assertEquals(0, result.counters().executedTasks());
+      assertEquals(1, result.pageForms().size());
+    }
+
+    @Test
+    void shouldSkipFormWithExcludedKeywordInAction() {
+      var fake = new FakeTaskExecutor().page("home", "/home").form("home", "delete");
+
+      var result = crawl(fake);
+
+      assertEquals(0, result.counters().executedTasks());
+      assertEquals(1, result.counters().skippedByPolicy());
+    }
+
+    @Test
+    void shouldCountFailedSubmit() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home")
+              .form("home", "login")
+              .fail("home", submit("login"), ErrorKind.TARGET_NOT_CLICKABLE);
+
+      var result = crawl(fake);
+
+      assertEquals(1, result.counters().failedTasks());
     }
   }
 

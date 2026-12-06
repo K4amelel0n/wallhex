@@ -20,6 +20,7 @@ import wallhex.crawler.event.CrawlListener;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.BrowserObservation;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
@@ -149,7 +150,7 @@ class CrawlerEngineEndToEndTest {
     return result.requests().stream()
         .filter(entry -> entry.request().url().endsWith(path))
         .map(TaskRequest::task)
-        .anyMatch(task -> task.action().expectedText().equals(actionText));
+        .anyMatch(task -> ((ClickTask) task).action().expectedText().equals(actionText));
   }
 
   @Test
@@ -252,7 +253,7 @@ class CrawlerEngineEndToEndTest {
   private static long capturedCount(CrawlResult result, String path, String actionText) {
     return result.requests().stream()
         .filter(entry -> entry.request().url().endsWith(path))
-        .filter(entry -> entry.task().action().expectedText().equals(actionText))
+        .filter(entry -> ((ClickTask) entry.task()).action().expectedText().equals(actionText))
         .count();
   }
 }

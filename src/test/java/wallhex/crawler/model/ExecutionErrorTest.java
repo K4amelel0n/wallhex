@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ExecutionErrorTest {
 
   private static final CrawlTask TASK =
-      new CrawlTask("https://example.com/home", new ElementTarget("#buy", "buy", "Buy"), 1);
+      new ClickTask("https://example.com/home", new ElementTarget("#buy", "buy", "Buy"), 1);
 
   @Nested
   class Validation {

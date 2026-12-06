@@ -1,3 +1,3 @@
 package wallhex.crawler.model;
 
-public record TaskKey(String actionIdentityKey) {}
+public record TaskKey(TaskKind kind, String identityKey) {}

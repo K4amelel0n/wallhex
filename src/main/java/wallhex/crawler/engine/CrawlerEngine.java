@@ -11,12 +11,15 @@ import wallhex.crawler.event.CrawlEvent;
 import wallhex.crawler.graph.ClientGraph;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.BrowserObservation;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlCounters;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.model.FormTarget;
 import wallhex.crawler.model.PageForm;
 import wallhex.crawler.model.PageRequest;
+import wallhex.crawler.model.SubmitTask;
 import wallhex.crawler.model.TaskForm;
 import wallhex.crawler.model.TaskRequest;
 import wallhex.crawler.model.TaskStatus;
@@ -112,15 +115,30 @@ public class CrawlerEngine {
   }
 
   private void process(CrawlTask task) {
-    log.info(
-        "Task #{} depth={} click '{}' ({}) on {}",
-        executedTasks + 1,
-        task.depth(),
-        task.action().expectedText(),
-        task.action().selector(),
-        task.pageUrl());
+    ReplayPath path =
+        switch (task) {
+          case ClickTask click -> {
+            log.info(
+                "Task #{} depth={} click '{}' ({}) on {}",
+                executedTasks + 1,
+                click.depth(),
+                click.action().expectedText(),
+                click.action().selector(),
+                click.pageUrl());
+            yield graph.replayPathTo(click.pageUrl(), click.action());
+          }
+          case SubmitTask submit -> {
+            log.info(
+                "Task #{} depth={} submit {} {} on {}",
+                executedTasks + 1,
+                submit.depth(),
+                submit.form().method(),
+                submit.form().action(),
+                submit.pageUrl());
+            yield pathToForm(submit);
+          }
+        };
     currentTask = task;
-    ReplayPath path = graph.replayPathTo(task.pageUrl(), task.action());
     executor.execute(task, path, this::handle);
 
     if (queue.statusOf(task).equals(Optional.of(TaskStatus.RUNNING))) {
@@ -145,8 +163,13 @@ public class CrawlerEngine {
       }
       case CrawlEvent.ComponentsRevealed e -> {
         log.info("  REVEALED {} component(s) on {}", e.revealed().size(), e.pageUrl());
-        e.revealed()
-            .forEach(component -> graph.addCausalEdge(e.pageUrl(), e.task().action(), component));
+        switch (e.task()) {
+          case ClickTask click ->
+              e.revealed()
+                  .forEach(
+                      component -> graph.addCausalEdge(e.pageUrl(), click.action(), component));
+          case SubmitTask ignored -> {}
+        }
         schedule(e.pageUrl(), e.revealed(), e.task().depth() + 1);
       }
       case CrawlEvent.NavigationOccurred e -> {
@@ -155,7 +178,11 @@ public class CrawlerEngine {
           return;
         }
         log.info("  NAVIGATED {} -> {}", e.fromUrl(), e.toUrl());
-        graph.addNavigationEdge(e.task().pageUrl(), e.task().action(), e.toUrl());
+        switch (e.task()) {
+          case ClickTask click ->
+              graph.addNavigationEdge(click.pageUrl(), click.action(), e.toUrl());
+          case SubmitTask ignored -> graph.addPage(e.toUrl());
+        }
       }
       case CrawlEvent.RequestsCaptured e -> {
         var inScope = e.requests().stream().filter(r -> policy.isInScope(r.url())).toList();
@@ -183,6 +210,10 @@ public class CrawlerEngine {
             inScope.size(),
             e.forms().size() - inScope.size());
         inScope.forEach(form -> forms.add(new TaskForm(e.task(), form)));
+        switch (e.task()) {
+          case ClickTask click -> scheduleForms(click.pageUrl(), click, inScope, click.depth() + 1);
+          case SubmitTask ignored -> {}
+        }
       }
       case CrawlEvent.PageFormsDiscovered e -> {
         if (pagesWithForms.add(UrlNormalizer.normalizeUrl(e.pageUrl()))) {
@@ -193,6 +224,8 @@ public class CrawlerEngine {
               e.pageUrl(),
               e.forms().size() - inScope.size());
           inScope.forEach(form -> pageForms.add(new PageForm(e.pageUrl(), form)));
+          int depth = currentTask == null ? 1 : currentTask.depth() + 1;
+          scheduleForms(e.pageUrl(), null, inScope, depth);
         }
       }
       case CrawlEvent.TaskFinished e -> {
@@ -212,12 +245,43 @@ public class CrawlerEngine {
     }
   }
 
+  private ReplayPath pathToForm(SubmitTask submit) {
+    if (submit.revealedBy() == null) {
+      return graph.replayPathToPage(submit.pageUrl());
+    }
+    ElementTarget revealingClick = submit.revealedBy().action();
+    ReplayPath toClick = graph.replayPathTo(submit.pageUrl(), revealingClick);
+    List<ElementTarget> actions = new ArrayList<>(toClick.actions());
+    actions.add(revealingClick);
+    return new ReplayPath(toClick.startUrl(), actions);
+  }
+
+  private void scheduleForms(
+      String pageUrl, ClickTask revealedBy, List<FormTarget> candidates, int depth) {
+    if (!policy.isInScope(pageUrl)) {
+      return;
+    }
+    for (FormTarget form : candidates) {
+      if (form.selector() == null) {
+        log.info("  FORM {} has no selector, cannot be found again, not scheduled", form.action());
+        continue;
+      }
+      SubmitTask task = new SubmitTask(pageUrl, form, revealedBy, depth);
+      if (policy.canSchedule(task)) {
+        graph.addPage(pageUrl);
+        queue.enqueue(task);
+      } else {
+        skippedByPolicy++;
+      }
+    }
+  }
+
   private void schedule(String pageUrl, List<ElementTarget> candidates, int depth) {
     if (!policy.isInScope(pageUrl)) {
       return;
     }
     for (ElementTarget candidate : candidates) {
-      CrawlTask task = new CrawlTask(pageUrl, candidate, depth);
+      CrawlTask task = new ClickTask(pageUrl, candidate, depth);
       if (policy.canSchedule(task)) {
         queue.enqueue(task);
       } else {

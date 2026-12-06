@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.TaskStatus;
@@ -25,7 +26,7 @@ class TaskQueueTest {
   }
 
   private static CrawlTask task(String pageUrl, String selector, String identityKey, int depth) {
-    return new CrawlTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
+    return new ClickTask(pageUrl, new ElementTarget(selector, identityKey, ""), depth);
   }
 
   @BeforeEach

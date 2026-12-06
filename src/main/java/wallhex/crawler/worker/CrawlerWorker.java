@@ -11,17 +11,20 @@ import wallhex.crawler.browser.PlaywrightBrowser;
 import wallhex.crawler.browser.TargetNotClickableException;
 import wallhex.crawler.event.CrawlEvent;
 import wallhex.crawler.event.CrawlListener;
+import wallhex.crawler.form.FormValueGenerator;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.model.ActionResult;
 import wallhex.crawler.model.BrowserObservation;
 import wallhex.crawler.model.ClickEffect;
 import wallhex.crawler.model.ClickOutcome;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlState;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.ElementTarget;
 import wallhex.crawler.model.ErrorKind;
 import wallhex.crawler.model.ExecutionError;
 import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.model.SubmitTask;
 import wallhex.crawler.util.UrlNormalizer;
 
 public class CrawlerWorker implements TaskExecutor, AutoCloseable {
@@ -66,14 +69,20 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
 
   @Override
   public void execute(CrawlTask task, ReplayPath path, CrawlListener listener) {
-    Plan plan = plan(task, path);
+    switch (task) {
+      case ClickTask click -> executeClick(click, path, listener);
+      case SubmitTask submit -> executeSubmit(submit, path, listener);
+    }
+  }
+
+  private boolean reach(CrawlTask task, Plan plan, ReplayPath path, CrawlListener listener) {
     if (plan.reload()) {
       ActionResult loaded;
       try {
         loaded = browser.navigate(path.startUrl());
       } catch (RuntimeException e) {
         fail(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e, listener);
-        return;
+        return false;
       }
       listener.onEvent(new CrawlEvent.PageRequestsCaptured(path.startUrl(), loaded.requests()));
     }
@@ -83,6 +92,52 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
       }
     } catch (RuntimeException e) {
       fail(task, ErrorKind.PREREQUISITE_FAILED, e, listener);
+      return false;
+    }
+    return true;
+  }
+
+  private void executeSubmit(SubmitTask task, ReplayPath path, CrawlListener listener) {
+    Plan plan = planSubmit(path);
+    if (!reach(task, plan, path, listener)) {
+      return;
+    }
+    try {
+      ClickOutcome result = browser.submit(task.form(), FormValueGenerator.generate(task.form()));
+      listener.onEvent(new CrawlEvent.RequestsCaptured(task, result.requests()));
+      if (result.outcome() == ClickEffect.NAVIGATION) {
+        BrowserObservation after = result.after();
+        listener.onEvent(
+            new CrawlEvent.NavigationOccurred(task, result.before().url(), after.url()));
+        listener.onEvent(new CrawlEvent.PageObserved(after.url(), after.interactionCandidates()));
+        emitPageForms(after.url(), browser.discoverForms(), listener);
+        state = new CrawlState(after.url(), List.of(), identityKeys(after.interactionCandidates()));
+      } else {
+        state = null;
+      }
+      listener.onEvent(new CrawlEvent.TaskFinished(task, !plan.reload()));
+    } catch (TargetNotClickableException e) {
+      fail(task, ErrorKind.TARGET_NOT_CLICKABLE, e, listener);
+    } catch (ClickTimeoutException e) {
+      fail(task, ErrorKind.CLICK_TIMEOUT, e, listener);
+    } catch (PlaywrightException e) {
+      fail(task, ErrorKind.UNEXPECTED_BROWSER_ERROR, e, listener);
+    }
+  }
+
+  private Plan planSubmit(ReplayPath path) {
+    if (state == null || !sameUrl(state.url(), path.startUrl())) {
+      return Plan.reload(path.actions());
+    }
+    if (isPrefix(state.path(), path.actions())) {
+      return Plan.replay(path.actions().subList(state.path().size(), path.actions().size()));
+    }
+    return Plan.reload(path.actions());
+  }
+
+  private void executeClick(ClickTask task, ReplayPath path, CrawlListener listener) {
+    Plan plan = plan(task, path);
+    if (!reach(task, plan, path, listener)) {
       return;
     }
     boolean reachedWithoutReload = !plan.reload();
@@ -138,7 +193,7 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
     }
   }
 
-  private Plan plan(CrawlTask task, ReplayPath path) {
+  private Plan plan(ClickTask task, ReplayPath path) {
     if (state == null || !sameUrl(state.url(), path.startUrl())) {
       return Plan.reload(path.actions());
     }
@@ -164,7 +219,7 @@ public class CrawlerWorker implements TaskExecutor, AutoCloseable {
   }
 
   private static CrawlState nextState(
-      CrawlTask task, ClickOutcome outcome, String baseUrl, List<ElementTarget> basePath) {
+      ClickTask task, ClickOutcome outcome, String baseUrl, List<ElementTarget> basePath) {
     Set<String> visible = identityKeys(outcome.after().interactionCandidates());
     return switch (outcome.outcome()) {
       case NAVIGATION -> new CrawlState(outcome.after().url(), List.of(), visible);

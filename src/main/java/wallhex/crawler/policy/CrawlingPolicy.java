@@ -2,8 +2,10 @@ package wallhex.crawler.policy;
 
 import java.net.URI;
 import java.util.Locale;
+import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
 import wallhex.crawler.model.CrawlingConfig;
+import wallhex.crawler.model.SubmitTask;
 
 public class CrawlingPolicy {
 
@@ -14,6 +16,35 @@ public class CrawlingPolicy {
   }
 
   public boolean canSchedule(CrawlTask task) {
+    return switch (task) {
+      case ClickTask click -> canScheduleClick(click);
+      case SubmitTask submit -> canScheduleSubmit(submit);
+    };
+  }
+
+  private boolean canScheduleSubmit(SubmitTask task) {
+    if (task.depth() > config.maxDepth()) {
+      return false;
+    }
+    String action = task.form().action();
+    if (!isInScope(action)) {
+      return false;
+    }
+    String submitText = task.form().submit() == null ? "" : task.form().submit().text();
+    String text = (submitText + " " + pathOf(action)).toLowerCase(Locale.ROOT);
+    return config.excludedKeywords().stream().noneMatch(text::contains);
+  }
+
+  private static String pathOf(String url) {
+    try {
+      String path = URI.create(url).getPath();
+      return path == null ? "" : path;
+    } catch (IllegalArgumentException e) {
+      return "";
+    }
+  }
+
+  private boolean canScheduleClick(ClickTask task) {
     if (task.depth() > config.maxDepth()) {
       return false;
     }
