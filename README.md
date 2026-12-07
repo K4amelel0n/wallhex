@@ -15,22 +15,35 @@ on the first run.
 
 ## Evaluation environment
 
-The crawler is evaluated on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), which runs locally in
-Docker, and compared with the [ZAP](https://www.zaproxy.org/) Client Spider. Everything runs on `localhost`.
+The crawler is evaluated on [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) and
+[DVWA](https://github.com/digininja/DVWA), which run locally in Docker, and compared with the
+[ZAP](https://www.zaproxy.org/) Client Spider. Everything runs on `localhost`.
+
+Every command takes `TARGET` (`juice-shop` by default, or `dvwa`), for example `make eval TARGET=dvwa`.
 
 | Command | What it does |
 | --- | --- |
-| `make eval-up` | Starts Juice Shop on `http://localhost:3001` and waits until it answers (up to 2 minutes) |
+| `make eval-up` | Starts the target, waits until it answers (up to 2 minutes) and prepares it (DVWA: creates the database) |
 | `make eval-down` | Stops and removes the containers |
-| `make crawl` | Starts Juice Shop, crawls it with Wallhex, writes `evaluation/results/wallhex-requests.json`, then stops Juice Shop |
-| `make zap` | Runs the ZAP Client Spider in Docker against Juice Shop (up to 10 minutes) and writes `evaluation/zap/client-spider.har` |
-| `make compare` | Compares the two result files and writes `evaluation/results/comparison.txt` |
+| `make crawl` | Starts the target, crawls it with Wallhex, writes `evaluation/results/<target>/wallhex-requests.json`, then stops it |
+| `make zap` | Starts the target, runs the ZAP Client Spider against it (up to 10 minutes) and writes `evaluation/zap/<target>/client-spider.har` and `sites-tree.yaml` |
+| `make compare` | Compares the two result files and writes `evaluation/results/<target>/comparison.txt` |
 | `make eval` | Runs `crawl`, `zap` and `compare` one after another |
 
-To use another port, set `JUICE_SHOP_PORT`, for example `make crawl JUICE_SHOP_PORT=3010`.
+| Target | URL | Notes |
+| --- | --- | --- |
+| `juice-shop` | `http://localhost:3001` (`JUICE_SHOP_PORT`) | |
+| `dvwa` | `http://localhost:4280` (`DVWA_PORT`) | Security level `low`. The database is created by `evaluation/scripts/dvwa-setup.sh`. Neither tool logs in yet, so both see only the pages available without a session |
 
 `make compare` needs both result files, so run `make crawl` and `make zap` first. The `evaluation/results/`
 directory is ignored by git.
+
+### Adding a target
+
+1. Add the service to `evaluation/docker-compose.yml`, under its own profile.
+2. Add a block to the `ifeq` chain at the top of the `Makefile` with `TARGET_URL`, `ZAP_TARGET_URL` and
+   `TARGET_SERVICE`. `ZAP_TARGET_URL` is the address inside the compose network, without a default port.
+3. Add a `setup-<target>` rule (it may do nothing).
 
 ### Crawling any application
 
@@ -42,15 +55,6 @@ Start the target application, then run the crawler with the start URL and, optio
 
 `make start` runs the same command with the default URL `http://localhost:3001`, after formatting the sources.
 The crawl stays inside the host of the start URL.
-
-### DVWA
-
-`evaluation/docker-compose.yml` also defines DVWA under the `dvwa` profile, on `http://localhost:4280`. No `make`
-target uses it yet:
-
-```sh
-docker compose -f evaluation/docker-compose.yml --profile dvwa up -d
-```
 
 ## Development
 

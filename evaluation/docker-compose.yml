@@ -11,10 +11,11 @@ services:
     profiles: ["dvwa"]
     environment:
       DB_SERVER: dvwa-db
+      DEFAULT_SECURITY_LEVEL: low
     depends_on:
       - dvwa-db
     ports:
-      - "127.0.0.1:4280:80"
+      - "127.0.0.1:${DVWA_PORT:-4280}:80"
 
   dvwa-db:
     image: mariadb:10
@@ -28,8 +29,9 @@ services:
   zap-client-spider:
     image: ghcr.io/zaproxy/zaproxy:stable
     profiles: ["client-spider"]
-    depends_on:
-      - juice-shop
+    environment:
+      TARGET: ${TARGET:-juice-shop}
+      TARGET_URL: ${ZAP_TARGET_URL:-http://juice-shop:3000}
     volumes:
       - ./zap:/zap/wrk:rw
     command: zap.sh -cmd -autorun /zap/wrk/client-spider.yaml
