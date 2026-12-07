@@ -10,7 +10,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.surface.StaticResource;
 
 public class AttackSurfaceTest {
 
@@ -49,6 +52,27 @@ public class AttackSurfaceTest {
 
       assertEquals(Set.of(new Endpoint("GET", "/rest/file")), surface.endpoints());
       assertEquals(Set.of(), surface.staticEndpoints());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = {
+          "http://app.test/main.js",
+          "http://app.test/main.js/",
+          "http://app.test/main.js#top",
+          "http://app.test/page#main.js",
+          "http://app.test/assets.js/123",
+          "http://app.test",
+          "/styles.css"
+        })
+    void shouldClassifyByNormalizedEndpointPath(String url) {
+      Endpoint endpoint = VectorExtractor.extract("GET", url, null).endpoint();
+
+      AttackSurface surface =
+          AttackSurface.fromRequests(List.of(new CapturedRequest(url, "GET", null, "fetch")));
+
+      assertEquals(
+          StaticResource.isStatic(endpoint.path()), surface.staticEndpoints().contains(endpoint));
     }
   }
 

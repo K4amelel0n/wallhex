@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import wallhex.crawler.model.CapturedRequest;
 import wallhex.crawler.model.CrawlResult;
+import wallhex.surface.FilteredRequests;
 
 public record AttackSurface(
     Set<Endpoint> endpoints,
@@ -35,18 +36,19 @@ public record AttackSurface(
   }
 
   public static AttackSurface fromRequests(List<CapturedRequest> requests) {
+    FilteredRequests filtered = FilteredRequests.from(requests);
     Set<Endpoint> endpoints = new LinkedHashSet<>();
-    Set<Endpoint> staticEndpoints = new LinkedHashSet<>();
     Set<AttackVector> vectors = new LinkedHashSet<>();
-    for (CapturedRequest request : requests) {
+    for (CapturedRequest request : filtered.testable()) {
       ExtractedRequest extracted =
           VectorExtractor.extract(request.method(), request.url(), request.body());
-      if (StaticResource.isStatic(extracted.endpoint().path())) {
-        staticEndpoints.add(extracted.endpoint());
-        continue;
-      }
       endpoints.add(extracted.endpoint());
       vectors.addAll(extracted.vectors());
+    }
+    Set<Endpoint> staticEndpoints = new LinkedHashSet<>();
+    for (CapturedRequest request : filtered.staticRequests()) {
+      staticEndpoints.add(
+          VectorExtractor.extract(request.method(), request.url(), request.body()).endpoint());
     }
     return new AttackSurface(endpoints, staticEndpoints, Set.of(), vectors);
   }

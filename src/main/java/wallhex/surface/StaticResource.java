@@ -1,4 +1,4 @@
-package wallhex.evaluation;
+package wallhex.surface;
 
 import java.util.Locale;
 import java.util.Set;
