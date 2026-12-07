@@ -36,8 +36,6 @@ public class PlaywrightBrowser implements AutoCloseable {
   private final BrowserConfig config;
   private final NetworkMonitor networkMonitor;
 
-  private static final List<String> OVERLAY_DISMISS_SELECTORS =
-      List.of(".cc-window .cc-dismiss", ".cc-window .cc-btn");
   private static final double OVERLAY_DISMISS_TIMEOUT_MS = 1000;
 
   private static final JsonMapper MAPPER =
@@ -89,7 +87,7 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   private void dismissOverlays() {
-    for (String selector : OVERLAY_DISMISS_SELECTORS) {
+    for (String selector : config.overlayDismissSelectors()) {
       try {
         Locator control = page.locator(selector).first();
         if (control.isVisible()) {

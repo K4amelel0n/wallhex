@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class BrowserConfigTest {
 
@@ -21,6 +22,7 @@ public class BrowserConfigTest {
   private static final Duration TIMEOUT = Duration.ofSeconds(1);
   private static final Duration CAP = Duration.ofSeconds(2);
   private static final Set<String> HOSTS = Set.of("app.test");
+  private static final List<String> OVERLAYS = List.of(".banner .close");
 
   @Nested
   class Constructor {
@@ -29,12 +31,14 @@ public class BrowserConfigTest {
     @NullAndEmptySource
     void shouldRejectMissingSelectors(List<String> selectors) {
       assertThrows(
-          IllegalArgumentException.class, () -> new BrowserConfig(selectors, TIMEOUT, CAP, HOSTS));
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(selectors, TIMEOUT, CAP, HOSTS, OVERLAYS));
     }
 
     @Test
     void shouldKeepSelectorsInOrder() {
-      BrowserConfig config = new BrowserConfig(List.of("button", "a[href]"), TIMEOUT, CAP, HOSTS);
+      BrowserConfig config =
+          new BrowserConfig(List.of("button", "a[href]"), TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       assertEquals(List.of("button", "a[href]"), config.clickableSelectors());
     }
@@ -43,7 +47,7 @@ public class BrowserConfigTest {
     void shouldCopyInputList() {
       List<String> source = new ArrayList<>(List.of("button"));
 
-      BrowserConfig config = new BrowserConfig(source, TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(source, TIMEOUT, CAP, HOSTS, OVERLAYS);
       source.add("a[href]");
 
       assertEquals(List.of("button"), config.clickableSelectors());
@@ -51,7 +55,7 @@ public class BrowserConfigTest {
 
     @Test
     void shouldExposeImmutableList() {
-      BrowserConfig config = new BrowserConfig(List.of("button"), TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(List.of("button"), TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       assertThrows(
           UnsupportedOperationException.class, () -> config.clickableSelectors().add("a[href]"));
@@ -62,7 +66,8 @@ public class BrowserConfigTest {
     @MethodSource("wallhex.crawler.model.BrowserConfigTest#nonPositiveTimeouts")
     void shouldRejectNonPositiveClickTimeout(Duration timeout) {
       assertThrows(
-          IllegalArgumentException.class, () -> new BrowserConfig(SELECTORS, timeout, CAP, HOSTS));
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, timeout, CAP, HOSTS, OVERLAYS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -70,7 +75,30 @@ public class BrowserConfigTest {
     @MethodSource("wallhex.crawler.model.BrowserConfigTest#nonPositiveTimeouts")
     void shouldRejectNonPositiveNetworkWaitCap(Duration cap) {
       assertThrows(
-          IllegalArgumentException.class, () -> new BrowserConfig(SELECTORS, TIMEOUT, cap, HOSTS));
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, TIMEOUT, cap, HOSTS, OVERLAYS));
+    }
+
+    @Test
+    void shouldRejectNullOverlayDismissSelectors() {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, null));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"", "   "})
+    void shouldRejectBlankOverlayDismissSelector(String selector) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, List.of(selector)));
+    }
+
+    @Test
+    void shouldAcceptEmptyOverlayDismissSelectors() {
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, List.of());
+
+      assertEquals(List.of(), config.overlayDismissSelectors());
     }
   }
 
@@ -79,11 +107,11 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlySelectors() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       BrowserConfig changed = config.withClickableSelectors(List.of("a[href]"));
 
-      assertEquals(new BrowserConfig(List.of("a[href]"), TIMEOUT, CAP, HOSTS), changed);
+      assertEquals(new BrowserConfig(List.of("a[href]"), TIMEOUT, CAP, HOSTS, OVERLAYS), changed);
       assertEquals(SELECTORS, config.clickableSelectors());
     }
 
@@ -100,11 +128,12 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlyClickTimeout() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       BrowserConfig changed = config.withClickTimeout(Duration.ofMillis(200));
 
-      assertEquals(new BrowserConfig(SELECTORS, Duration.ofMillis(200), CAP, HOSTS), changed);
+      assertEquals(
+          new BrowserConfig(SELECTORS, Duration.ofMillis(200), CAP, HOSTS, OVERLAYS), changed);
       assertEquals(TIMEOUT, config.clickTimeout());
     }
 
@@ -130,6 +159,13 @@ public class BrowserConfigTest {
     void shouldUseTwoSecondClickTimeout() {
       assertEquals(Duration.ofSeconds(2), BrowserConfig.defaults().clickTimeout());
     }
+
+    @Test
+    void shouldDismissJuiceShopCookieBanner() {
+      assertEquals(
+          List.of(".cc-window .cc-dismiss", ".cc-window .cc-btn"),
+          BrowserConfig.defaults().overlayDismissSelectors());
+    }
   }
 
   static Stream<Duration> nonPositiveTimeouts() {
@@ -141,11 +177,12 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlyNetworkWaitCap() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       BrowserConfig changed = config.withNetworkWaitCap(Duration.ofMillis(300));
 
-      assertEquals(new BrowserConfig(SELECTORS, TIMEOUT, Duration.ofMillis(300), HOSTS), changed);
+      assertEquals(
+          new BrowserConfig(SELECTORS, TIMEOUT, Duration.ofMillis(300), HOSTS, OVERLAYS), changed);
       assertEquals(CAP, config.networkWaitCap());
     }
   }
@@ -155,18 +192,35 @@ public class BrowserConfigTest {
 
     @Test
     void shouldReplaceOnlyWaitHosts() {
-      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS);
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, OVERLAYS);
 
       BrowserConfig changed = config.withWaitHosts(Set.of("other.test"));
 
-      assertEquals(new BrowserConfig(SELECTORS, TIMEOUT, CAP, Set.of("other.test")), changed);
+      assertEquals(
+          new BrowserConfig(SELECTORS, TIMEOUT, CAP, Set.of("other.test"), OVERLAYS), changed);
       assertEquals(HOSTS, config.waitHosts());
     }
 
     @Test
     void shouldRejectNullWaitHosts() {
       assertThrows(
-          IllegalArgumentException.class, () -> new BrowserConfig(SELECTORS, TIMEOUT, CAP, null));
+          IllegalArgumentException.class,
+          () -> new BrowserConfig(SELECTORS, TIMEOUT, CAP, null, OVERLAYS));
+    }
+  }
+
+  @Nested
+  class WithOverlayDismissSelectors {
+
+    @Test
+    void shouldReplaceOnlyOverlayDismissSelectors() {
+      BrowserConfig config = new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, OVERLAYS);
+
+      BrowserConfig changed = config.withOverlayDismissSelectors(List.of(".popup .ok"));
+
+      assertEquals(
+          new BrowserConfig(SELECTORS, TIMEOUT, CAP, HOSTS, List.of(".popup .ok")), changed);
+      assertEquals(OVERLAYS, config.overlayDismissSelectors());
     }
   }
 }
