@@ -23,7 +23,6 @@ class NetworkMonitor {
 
   private static final Logger log = LoggerFactory.getLogger(NetworkMonitor.class);
 
-  private final List<String> requestResourceTypes;
   private final List<String> ignoredResourceTypes = List.of("websocket", "eventsource");
   private final Set<Request> requests = new HashSet<>();
   private final List<Request> requestsBuffer = new ArrayList<>();
@@ -34,22 +33,16 @@ class NetworkMonitor {
   private final long capMs;
   private final Set<String> waitHosts;
 
-  public NetworkMonitor(List<String> requestResourceTypes, Duration cap, Set<String> waitHosts) {
-    this(requestResourceTypes, 50, 500, cap.toMillis(), waitHosts);
+  public NetworkMonitor(Duration cap, Set<String> waitHosts) {
+    this(50, 500, cap.toMillis(), waitHosts);
   }
 
-  public NetworkMonitor(List<String> requestResourceTypes, long stepMs, long quietMs, long capMs) {
-    this(requestResourceTypes, stepMs, quietMs, capMs, Set.of());
+  public NetworkMonitor(long stepMs, long quietMs, long capMs) {
+    this(stepMs, quietMs, capMs, Set.of());
   }
 
-  public NetworkMonitor(
-      List<String> requestResourceTypes,
-      long stepMs,
-      long quietMs,
-      long capMs,
-      Set<String> waitHosts) {
+  public NetworkMonitor(long stepMs, long quietMs, long capMs, Set<String> waitHosts) {
     this.waitHosts = waitHosts;
-    this.requestResourceTypes = requestResourceTypes;
     this.stepMs = stepMs;
     this.quietMs = quietMs;
     this.capMs = capMs;
@@ -109,12 +102,13 @@ class NetworkMonitor {
   }
 
   public void onRequest(Request request) {
-    if (!ignoredResourceTypes.contains(request.resourceType()) && countsForWait(request)) {
+    if (ignoredResourceTypes.contains(request.resourceType())) {
+      return;
+    }
+    requestsBuffer.add(request);
+    if (countsForWait(request)) {
       requests.add(request);
       lastActivityNanos = System.nanoTime();
-    }
-    if (this.requestResourceTypes.contains(request.resourceType())) {
-      requestsBuffer.add(request);
     }
   }
 

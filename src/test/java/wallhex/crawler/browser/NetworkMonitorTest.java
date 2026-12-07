@@ -33,7 +33,6 @@ import wallhex.crawler.model.CapturedResponse;
 
 public class NetworkMonitorTest {
 
-  private static final List<String> CAPTURED_TYPES = List.of("fetch", "xhr", "document");
   private static final long STEP_MS = 10;
   private static final long QUIET_MS = 50;
   private static final long CAP_MS = 500;
@@ -43,7 +42,7 @@ public class NetworkMonitorTest {
 
   @BeforeEach
   void setUp() {
-    monitor = new NetworkMonitor(CAPTURED_TYPES, STEP_MS, QUIET_MS, CAP_MS);
+    monitor = new NetworkMonitor(STEP_MS, QUIET_MS, CAP_MS);
     page = sleepingPage();
   }
 
@@ -51,24 +50,14 @@ public class NetworkMonitorTest {
   class OnRequest {
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"fetch", "xhr", "document"})
-    void shouldBufferConfiguredType(String type) {
+    @ValueSource(strings = {"fetch", "xhr", "document", "image", "script", "stylesheet", "font"})
+    void shouldBufferEveryResourceType(String type) {
       Request request = request(type);
 
       List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
 
       assertEquals(
           List.of(new CapturedRequest("http://app.test/" + type, "GET", null, type)), captured);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"image", "script", "stylesheet"})
-    void shouldNotBufferOtherType(String type) {
-      Request request = request(type);
-
-      List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
-
-      assertEquals(List.of(), captured);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -84,8 +73,7 @@ public class NetworkMonitorTest {
 
     @Test
     void shouldNotWaitForRequestToHostOutsideWaitHosts() {
-      NetworkMonitor scoped =
-          new NetworkMonitor(CAPTURED_TYPES, STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
+      NetworkMonitor scoped = new NetworkMonitor(STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
       Request external = request("fetch");
       when(external.url()).thenReturn("https://fonts.gstatic.com/icon.svg");
 
@@ -97,8 +85,7 @@ public class NetworkMonitorTest {
 
     @Test
     void shouldWaitForRequestToHostInsideWaitHosts() {
-      NetworkMonitor scoped =
-          new NetworkMonitor(CAPTURED_TYPES, STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
+      NetworkMonitor scoped = new NetworkMonitor(STEP_MS, QUIET_MS, CAP_MS, Set.of("app.test"));
       Request internal = request("fetch");
 
       long elapsedMs =
