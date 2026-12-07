@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
@@ -28,11 +30,19 @@ class CrawlerEngineTest {
     return new CrawlerEngine(fake, new CrawlingPolicy(config), fake.rootUrl()).crawl();
   }
 
-  private static CrawlingConfig limits(int maxDepth, int maxStates, int maxActions) {
+  private static CrawlResult crawl(FakeTaskExecutor fake, CrawlingConfig config, Clock clock) {
+    return new CrawlerEngine(fake, new CrawlingPolicy(config), fake.rootUrl(), clock).crawl();
+  }
+
+  private static CrawlingConfig limits(int maxDepth, int maxStates) {
+    return limits(maxDepth, maxStates, CrawlingConfig.DEFAULT_MAX_DURATION);
+  }
+
+  private static CrawlingConfig limits(int maxDepth, int maxStates, Duration maxDuration) {
     return new CrawlingConfig(
         maxDepth,
         maxStates,
-        maxActions,
+        maxDuration,
         Set.of("example.com"),
         CrawlingConfig.DEFAULT_EXCLUDED_KEYWORDS);
   }
@@ -65,6 +75,15 @@ class CrawlerEngineTest {
       assertThrows(
           IllegalArgumentException.class,
           () -> new CrawlerEngine(new FakeTaskExecutor(), null, "https://example.com/"));
+    }
+
+    @Test
+    void shouldRejectNullClock() {
+      var policy = new CrawlingPolicy(CrawlingConfig.forRoot("https://example.com/"));
+
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new CrawlerEngine(new FakeTaskExecutor(), policy, "https://example.com/", null));
     }
 
     @Test
@@ -255,7 +274,7 @@ class CrawlerEngineTest {
 
     @Test
     void shouldRespectMaxDepthForRevealedComponents() {
-      var result = crawl(menuApp(), limits(2, 50, 200));
+      var result = crawl(menuApp(), limits(2, 50));
 
       assertEquals(2, result.counters().executedTasks());
     }
@@ -584,7 +603,7 @@ class CrawlerEngineTest {
 
     @Test
     void shouldStopAtMaxDepth() {
-      var result = crawl(chain(), limits(2, 50, 200));
+      var result = crawl(chain(), limits(2, 50));
 
       assertEquals(3, result.graph().pageCount());
       assertEquals(2, result.counters().executedTasks());
@@ -592,17 +611,30 @@ class CrawlerEngineTest {
 
     @Test
     void shouldStopAtMaxStates() {
-      var result = crawl(fourStateApp(), limits(5, 2, 200));
+      var result = crawl(fourStateApp(), limits(5, 2));
 
       assertEquals(2, result.graph().pageCount());
       assertEquals(1, result.counters().executedTasks());
     }
 
     @Test
-    void shouldStopAtMaxActions() {
-      var result = crawl(fourStateApp(), limits(5, 50, 2));
+    void shouldStopAtMaxDuration() {
+      var clock = new MutableClock();
+      var fake = fourStateApp().timed(clock, Duration.ZERO, Duration.ofSeconds(1));
+
+      var result = crawl(fake, limits(5, 50, Duration.ofSeconds(2)), clock);
 
       assertEquals(2, result.counters().executedTasks());
+    }
+
+    @Test
+    void shouldCountRootOpeningTowardsMaxDuration() {
+      var clock = new MutableClock();
+      var fake = fourStateApp().timed(clock, Duration.ofSeconds(2), Duration.ofSeconds(1));
+
+      var result = crawl(fake, limits(5, 50, Duration.ofSeconds(2)), clock);
+
+      assertEquals(0, result.counters().executedTasks());
     }
   }
 

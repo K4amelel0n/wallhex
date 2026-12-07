@@ -1,6 +1,7 @@
 package wallhex.crawler.policy;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.Locale;
 import wallhex.crawler.model.ClickTask;
 import wallhex.crawler.model.CrawlTask;
@@ -81,8 +82,8 @@ public class CrawlingPolicy {
     }
   }
 
-  public boolean shouldStop(int statesCount, int executedActions) {
+  public boolean shouldStop(int statesCount, Duration elapsed) {
 
-    return statesCount >= config.maxStates() || executedActions >= config.maxActions();
+    return statesCount >= config.maxStates() || elapsed.compareTo(config.maxDuration()) >= 0;
   }
 }

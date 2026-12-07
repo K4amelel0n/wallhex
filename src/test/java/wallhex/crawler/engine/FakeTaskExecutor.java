@@ -1,5 +1,6 @@
 package wallhex.crawler.engine;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,6 +39,9 @@ class FakeTaskExecutor implements TaskExecutor {
   private final Map<String, List<FormTarget>> revealedForms = new HashMap<>();
   private RuntimeException openFailure;
   private boolean silent;
+  private MutableClock clock;
+  private Duration openDuration = Duration.ZERO;
+  private Duration taskDuration = Duration.ZERO;
   private String lastUrl;
 
   final List<Execution> executions = new ArrayList<>();
@@ -125,6 +129,19 @@ class FakeTaskExecutor implements TaskExecutor {
     return this;
   }
 
+  FakeTaskExecutor timed(MutableClock clock, Duration openDuration, Duration taskDuration) {
+    this.clock = clock;
+    this.openDuration = openDuration;
+    this.taskDuration = taskDuration;
+    return this;
+  }
+
+  private void spend(Duration duration) {
+    if (clock != null) {
+      clock.advance(duration);
+    }
+  }
+
   FakeTaskExecutor silent() {
     silent = true;
     return this;
@@ -161,6 +178,7 @@ class FakeTaskExecutor implements TaskExecutor {
     if (openFailure != null) {
       throw openFailure;
     }
+    spend(openDuration);
     lastUrl = url;
     String id = idOf(url);
     listener.onEvent(
@@ -172,6 +190,7 @@ class FakeTaskExecutor implements TaskExecutor {
   @Override
   public void execute(CrawlTask task, ReplayPath path, CrawlListener listener) {
     executions.add(new Execution(task, path));
+    spend(taskDuration);
     if (silent) {
       return;
     }

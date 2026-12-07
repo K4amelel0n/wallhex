@@ -1,6 +1,7 @@
 package wallhex.crawler.model;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -8,13 +9,13 @@ import java.util.Set;
 public record CrawlingConfig(
     int maxDepth,
     int maxStates,
-    int maxActions,
+    Duration maxDuration,
     Set<String> allowedHosts,
     List<String> excludedKeywords) {
 
   public static final int DEFAULT_MAX_DEPTH = 5;
   public static final int DEFAULT_MAX_STATES = 200;
-  public static final int DEFAULT_MAX_ACTIONS = 200;
+  public static final Duration DEFAULT_MAX_DURATION = Duration.ofMinutes(10);
   public static final List<String> DEFAULT_EXCLUDED_KEYWORDS =
       List.of("logout", "sign out", "delete", "remove", "wyloguj", "usuń");
 
@@ -25,8 +26,8 @@ public record CrawlingConfig(
     if (maxStates < 0) {
       throw new IllegalArgumentException("maxStates must not be negative");
     }
-    if (maxActions < 0) {
-      throw new IllegalArgumentException("maxActions must not be negative");
+    if (maxDuration == null || maxDuration.isNegative() || maxDuration.isZero()) {
+      throw new IllegalArgumentException("maxDuration must be positive");
     }
     if (allowedHosts == null || allowedHosts.isEmpty()) {
       throw new IllegalArgumentException("allowedHosts must not be empty");
@@ -54,7 +55,7 @@ public record CrawlingConfig(
     return new CrawlingConfig(
         DEFAULT_MAX_DEPTH,
         DEFAULT_MAX_STATES,
-        DEFAULT_MAX_ACTIONS,
+        DEFAULT_MAX_DURATION,
         Set.of(host.toLowerCase(Locale.ROOT)),
         DEFAULT_EXCLUDED_KEYWORDS);
   }
