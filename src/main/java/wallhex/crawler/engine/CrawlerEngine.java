@@ -1,5 +1,8 @@
 package wallhex.crawler.engine;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +38,7 @@ public class CrawlerEngine {
   private final TaskExecutor executor;
   private final CrawlingPolicy policy;
   private final String rootUrl;
+  private final Clock clock;
 
   private ClientGraph graph;
   private TaskQueue queue;
@@ -51,6 +55,10 @@ public class CrawlerEngine {
   private int skippedByPolicy;
 
   public CrawlerEngine(TaskExecutor executor, CrawlingPolicy policy, String rootUrl) {
+    this(executor, policy, rootUrl, Clock.systemUTC());
+  }
+
+  public CrawlerEngine(TaskExecutor executor, CrawlingPolicy policy, String rootUrl, Clock clock) {
     if (executor == null) {
       throw new IllegalArgumentException("executor must not be null");
     }
@@ -60,9 +68,13 @@ public class CrawlerEngine {
     if (rootUrl == null || rootUrl.isBlank()) {
       throw new IllegalArgumentException("rootUrl must not be blank");
     }
+    if (clock == null) {
+      throw new IllegalArgumentException("clock must not be null");
+    }
     this.executor = executor;
     this.policy = policy;
     this.rootUrl = rootUrl;
+    this.clock = clock;
   }
 
   public CrawlResult crawl() {
@@ -81,6 +93,8 @@ public class CrawlerEngine {
       reloadsAvoided = 0;
       skippedByPolicy = 0;
 
+      Instant start = clock.instant();
+
       log.info("Opening root {}", rootUrl);
       BrowserObservation rootObservation = executor.open(rootUrl, this::handle);
 
@@ -88,7 +102,7 @@ public class CrawlerEngine {
           new CrawlEvent.PageObserved(
               rootObservation.url(), rootObservation.interactionCandidates()));
 
-      while (!policy.shouldStop(graph.pageCount(), queue.executedCount())) {
+      while (!policy.shouldStop(graph.pageCount(), elapsedSince(start))) {
         Optional<CrawlTask> next = queue.dequeue();
         if (next.isEmpty()) {
           log.info("Queue is empty, stopping");
@@ -96,11 +110,12 @@ public class CrawlerEngine {
         }
         process(next.get());
       }
-      if (policy.shouldStop(graph.pageCount(), queue.executedCount())) {
+      Duration elapsed = elapsedSince(start);
+      if (policy.shouldStop(graph.pageCount(), elapsed)) {
         log.info(
-            "Policy limit reached (pages={}, actions={}), stopping",
+            "Policy limit reached (pages={}, elapsed={}s), stopping",
             graph.pageCount(),
-            queue.executedCount());
+            elapsed.toSeconds());
       }
 
       return new CrawlResult(
@@ -112,6 +127,10 @@ public class CrawlerEngine {
           new CrawlCounters(
               executedTasks, failedTasks, reloadsAvoided, queue.pendingCount(), skippedByPolicy));
     }
+  }
+
+  private Duration elapsedSince(Instant start) {
+    return Duration.between(start, clock.instant());
   }
 
   private void process(CrawlTask task) {

@@ -3,6 +3,7 @@ package wallhex.crawler.policy;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +23,7 @@ class CrawlingPolicyTest {
 
   private static final int MAX_DEPTH = 3;
   private static final int MAX_STATES = 10;
-  private static final int MAX_ACTIONS = 20;
+  private static final Duration MAX_DURATION = Duration.ofMinutes(10);
   private static final String HOME = "https://example.com/home";
 
   private CrawlingPolicy policy;
@@ -42,7 +43,7 @@ class CrawlingPolicyTest {
             new CrawlingConfig(
                 MAX_DEPTH,
                 MAX_STATES,
-                MAX_ACTIONS,
+                MAX_DURATION,
                 Set.of("example.com"),
                 List.of("logout", "delete", "usuń", "sign out")));
   }
@@ -214,27 +215,27 @@ class CrawlingPolicyTest {
 
     @Test
     void shouldContinueBelowBothLimits() {
-      assertFalse(policy.shouldStop(MAX_STATES - 1, MAX_ACTIONS - 1));
+      assertFalse(policy.shouldStop(MAX_STATES - 1, MAX_DURATION.minusMillis(1)));
     }
 
     @Test
     void shouldStopWhenStatesReachLimit() {
-      assertTrue(policy.shouldStop(MAX_STATES, 0));
+      assertTrue(policy.shouldStop(MAX_STATES, Duration.ZERO));
     }
 
     @Test
     void shouldStopWhenStatesExceedLimit() {
-      assertTrue(policy.shouldStop(MAX_STATES + 1, 0));
+      assertTrue(policy.shouldStop(MAX_STATES + 1, Duration.ZERO));
     }
 
     @Test
-    void shouldStopWhenActionsReachLimit() {
-      assertTrue(policy.shouldStop(0, MAX_ACTIONS));
+    void shouldStopWhenDurationReachesLimit() {
+      assertTrue(policy.shouldStop(0, MAX_DURATION));
     }
 
     @Test
-    void shouldStopWhenActionsExceedLimit() {
-      assertTrue(policy.shouldStop(0, MAX_ACTIONS + 1));
+    void shouldStopWhenDurationExceedsLimit() {
+      assertTrue(policy.shouldStop(0, MAX_DURATION.plusMillis(1)));
     }
   }
 }

@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -18,6 +21,7 @@ class CrawlingConfigTest {
 
   private static final Set<String> HOSTS = Set.of("example.com");
   private static final List<String> KEYWORDS = List.of("logout", "delete");
+  private static final Duration DURATION = Duration.ofMinutes(1);
 
   @Nested
   class Validation {
@@ -26,44 +30,54 @@ class CrawlingConfigTest {
     @ValueSource(ints = {-1, -100})
     void shouldRejectNegativeMaxDepth(int value) {
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(value, 10, 10, HOSTS, KEYWORDS));
+          IllegalArgumentException.class,
+          () -> new CrawlingConfig(value, 10, DURATION, HOSTS, KEYWORDS));
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(ints = {-1, -100})
     void shouldRejectNegativeMaxStates(int value) {
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(3, value, 10, HOSTS, KEYWORDS));
+          IllegalArgumentException.class,
+          () -> new CrawlingConfig(3, value, DURATION, HOSTS, KEYWORDS));
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(ints = {-1, -100})
-    void shouldRejectNegativeMaxActions(int value) {
+    @MethodSource("wallhex.crawler.model.CrawlingConfigTest#nonPositiveDurations")
+    void shouldRejectNonPositiveMaxDuration(Duration value) {
       assertThrows(
           IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, value, HOSTS, KEYWORDS));
     }
 
     @Test
-    void shouldAcceptZeroLimits() {
-      assertDoesNotThrow(() -> new CrawlingConfig(0, 0, 0, HOSTS, KEYWORDS));
+    void shouldRejectNullMaxDuration() {
+      assertThrows(
+          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, null, HOSTS, KEYWORDS));
+    }
+
+    @Test
+    void shouldAcceptZeroDepthAndStates() {
+      assertDoesNotThrow(() -> new CrawlingConfig(0, 0, DURATION, HOSTS, KEYWORDS));
     }
 
     @Test
     void shouldRejectNullAllowedHosts() {
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, null, KEYWORDS));
+          IllegalArgumentException.class,
+          () -> new CrawlingConfig(3, 10, DURATION, null, KEYWORDS));
     }
 
     @Test
     void shouldRejectEmptyAllowedHosts() {
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, Set.of(), KEYWORDS));
+          IllegalArgumentException.class,
+          () -> new CrawlingConfig(3, 10, DURATION, Set.of(), KEYWORDS));
     }
 
     @Test
     void shouldRejectNullExcludedKeywords() {
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, HOSTS, null));
+          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, DURATION, HOSTS, null));
     }
 
     @ParameterizedTest(name = "[{0}]")
@@ -72,18 +86,19 @@ class CrawlingConfigTest {
       List<String> keywords = List.of("logout", keyword);
 
       assertThrows(
-          IllegalArgumentException.class, () -> new CrawlingConfig(3, 10, 10, HOSTS, keywords));
+          IllegalArgumentException.class,
+          () -> new CrawlingConfig(3, 10, DURATION, HOSTS, keywords));
     }
 
     @Test
     void shouldAcceptEmptyExcludedKeywords() {
-      assertDoesNotThrow(() -> new CrawlingConfig(3, 10, 10, HOSTS, List.of()));
+      assertDoesNotThrow(() -> new CrawlingConfig(3, 10, DURATION, HOSTS, List.of()));
     }
 
     @Test
     void shouldCopyExcludedKeywordsDefensively() {
       List<String> keywords = new ArrayList<>(KEYWORDS);
-      CrawlingConfig config = new CrawlingConfig(3, 10, 10, HOSTS, keywords);
+      CrawlingConfig config = new CrawlingConfig(3, 10, DURATION, HOSTS, keywords);
 
       keywords.add("reset");
 
@@ -122,14 +137,13 @@ class CrawlingConfigTest {
 
       assertTrue(config.maxDepth() > 0);
       assertTrue(config.maxStates() > 0);
-      assertTrue(config.maxActions() > 0);
     }
 
     @Test
-    void shouldAllowAtLeastAsManyActionsAsStates() {
+    void shouldLimitDurationToTenMinutes() {
       CrawlingConfig config = CrawlingConfig.forRoot("https://example.com");
 
-      assertTrue(config.maxActions() >= config.maxStates());
+      assertEquals(Duration.ofMinutes(10), config.maxDuration());
     }
 
     @ParameterizedTest(name = "[{0}]")
@@ -138,5 +152,9 @@ class CrawlingConfigTest {
     void shouldRejectInvalidRootUrl(String rootUrl) {
       assertThrows(IllegalArgumentException.class, () -> CrawlingConfig.forRoot(rootUrl));
     }
+  }
+
+  static Stream<Duration> nonPositiveDurations() {
+    return Stream.of(Duration.ZERO, Duration.ofMillis(-1));
   }
 }
