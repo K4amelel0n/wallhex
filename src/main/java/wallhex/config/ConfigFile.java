@@ -60,6 +60,7 @@ public final class ConfigFile {
   private static FileContent read(Path file) {
     try {
       FileContent content = MAPPER.readValue(Files.readString(file), FileContent.class);
+      // A YAML document with no content (e.g. only "---") is read as null.
       return requireNonNullElse(content, new FileContent(null, null, null, null));
     } catch (NoSuchFileException e) {
       throw new ConfigException("Config file not found: " + file, e);

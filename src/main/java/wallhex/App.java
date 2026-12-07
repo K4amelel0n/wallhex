@@ -25,6 +25,7 @@ public class App {
     if (args.length != 2 || !args[0].equals("--config")) {
       System.err.println(USAGE);
       System.exit(2);
+      return;
     }
 
     WallhexConfig config;
