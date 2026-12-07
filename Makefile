@@ -1,11 +1,32 @@
-JUICE_SHOP_PORT ?= 3001
-JUICE_SHOP_URL := http://localhost:$(JUICE_SHOP_PORT)
-EVAL_DIR := evaluation
-WALLHEX_REQUESTS := $(EVAL_DIR)/results/wallhex-requests.json
-ZAP_HAR := $(EVAL_DIR)/zap/client-spider.har
-EVAL_COMPOSE := JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) docker compose -f $(EVAL_DIR)/docker-compose.yml
+TARGET ?= juice-shop
 
-.PHONY: start test eval-up eval-down crawl zap compare eval
+JUICE_SHOP_PORT ?= 3001
+DVWA_PORT ?= 4280
+
+ifeq ($(TARGET),juice-shop)
+  TARGET_URL := http://localhost:$(JUICE_SHOP_PORT)
+  ZAP_TARGET_URL := http://juice-shop:3000
+  TARGET_SERVICE := juice-shop
+else ifeq ($(TARGET),dvwa)
+  TARGET_URL := http://localhost:$(DVWA_PORT)
+  ZAP_TARGET_URL := http://dvwa
+  TARGET_SERVICE := dvwa
+else
+  $(error Unknown TARGET '$(TARGET)', use juice-shop or dvwa)
+endif
+
+EVAL_DIR := evaluation
+RESULTS_DIR := $(EVAL_DIR)/results/$(TARGET)
+ZAP_DIR := $(EVAL_DIR)/zap/$(TARGET)
+WALLHEX_REQUESTS := $(RESULTS_DIR)/wallhex-requests.json
+ZAP_HAR := $(ZAP_DIR)/client-spider.har
+COMPARISON := $(RESULTS_DIR)/comparison.txt
+
+EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
+	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) \
+	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
+
+.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl zap compare eval
 
 
 start:
@@ -17,25 +38,32 @@ test:
 
 eval-up:
 	$(EVAL_COMPOSE) down
-	$(EVAL_COMPOSE) up -d juice-shop
-	@for i in $$(seq 1 60); do curl -sf -o /dev/null $(JUICE_SHOP_URL) && exit 0; sleep 2; done; echo "Juice Shop did not start"; exit 1
+	$(EVAL_COMPOSE) up -d $(TARGET_SERVICE)
+	@for i in $$(seq 1 60); do curl -sf -o /dev/null $(TARGET_URL) && exit 0; sleep 2; done; echo "$(TARGET) did not start"; exit 1
+	@$(MAKE) --no-print-directory setup-$(TARGET)
 
 eval-down:
 	$(EVAL_COMPOSE) down
 
+setup-juice-shop:
+	@:
+
+setup-dvwa:
+	sh $(EVAL_DIR)/scripts/dvwa-setup.sh $(TARGET_URL)
+
 crawl: eval-up
-	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="$(JUICE_SHOP_URL) $(WALLHEX_REQUESTS)"
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="$(TARGET_URL) $(WALLHEX_REQUESTS)"
 	$(EVAL_COMPOSE) down
 
-zap:
-	$(EVAL_COMPOSE) down
+zap: eval-up
+	mkdir -p $(ZAP_DIR)
 	$(EVAL_COMPOSE) run --rm zap-client-spider
 	$(EVAL_COMPOSE) down
 
 compare:
-	@test -f $(WALLHEX_REQUESTS) || { echo "Missing $(WALLHEX_REQUESTS), run: make crawl"; exit 1; }
-	@test -f $(ZAP_HAR) || { echo "Missing $(ZAP_HAR), run: make zap"; exit 1; }
-	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.evaluation.Compare -Dexec.args="$(WALLHEX_REQUESTS) $(ZAP_HAR)"
+	@test -f $(WALLHEX_REQUESTS) || { echo "Missing $(WALLHEX_REQUESTS), run: make crawl TARGET=$(TARGET)"; exit 1; }
+	@test -f $(ZAP_HAR) || { echo "Missing $(ZAP_HAR), run: make zap TARGET=$(TARGET)"; exit 1; }
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.evaluation.Compare -Dexec.args="$(WALLHEX_REQUESTS) $(ZAP_HAR) $(COMPARISON)"
 
 eval:
 	$(MAKE) crawl
