@@ -1,0 +1,253 @@
+package wallhex.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import wallhex.crawler.model.BrowserConfig;
+import wallhex.crawler.model.CrawlingConfig;
+
+class ConfigFileTest {
+
+  @TempDir Path dir;
+
+  private Path write(String yaml) throws IOException {
+    Path file = dir.resolve("config.yaml");
+    Files.writeString(file, yaml);
+    return file;
+  }
+
+  @Nested
+  class Load {
+
+    @Test
+    void shouldReadEveryField() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test:8080
+              crawling:
+                maxDepth: 3
+                maxStates: 50
+                maxDuration: PT2M
+                allowedHosts: [app.test, api.app.test]
+                excludedKeywords: [logout]
+              browser:
+                clickableSelectors: [button]
+                clickTimeout: PT3S
+                networkWaitCap: PT0.5S
+                overlayDismissSelectors: [".banner .close"]
+              output:
+                requestsFile: out/requests.json
+              """);
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.targetUrl()).isEqualTo("http://app.test:8080");
+      assertThat(config.crawling())
+          .isEqualTo(
+              new CrawlingConfig(
+                  3,
+                  50,
+                  Duration.ofMinutes(2),
+                  Set.of("app.test", "api.app.test"),
+                  List.of("logout")));
+      assertThat(config.browser())
+          .isEqualTo(
+              new BrowserConfig(
+                  List.of("button"),
+                  Duration.ofSeconds(3),
+                  Duration.ofMillis(500),
+                  Set.of("app.test", "api.app.test"),
+                  List.of(".banner .close")));
+      assertThat(config.requestsFile()).isEqualTo(Path.of("out/requests.json"));
+    }
+
+    @Test
+    void shouldFallBackToDefaultsForMissingFields() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              crawling:
+                maxDepth: 2
+              """);
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      CrawlingConfig crawlingDefaults = CrawlingConfig.forRoot("http://app.test");
+      assertThat(config.crawling().maxDepth()).isEqualTo(2);
+      assertThat(config.crawling().maxStates()).isEqualTo(crawlingDefaults.maxStates());
+      assertThat(config.crawling().maxDuration()).isEqualTo(crawlingDefaults.maxDuration());
+      assertThat(config.crawling().excludedKeywords())
+          .isEqualTo(crawlingDefaults.excludedKeywords());
+      assertThat(config.browser())
+          .isEqualTo(BrowserConfig.defaults().withWaitHosts(Set.of("app.test")));
+      assertThat(config.requestsFile()).isEqualTo(ConfigFile.DEFAULT_REQUESTS_FILE);
+    }
+
+    @Test
+    void shouldDeriveAllowedHostsFromTargetUrl() throws IOException {
+      Path file = write("target:\n  url: http://App.Test:3001/#/\n");
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.crawling().allowedHosts()).containsExactly("app.test");
+    }
+
+    @Test
+    void shouldWaitForAllowedHosts() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              crawling:
+                allowedHosts: [app.test, cdn.test]
+              """);
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.browser().waitHosts()).containsExactlyInAnyOrder("app.test", "cdn.test");
+    }
+
+    @Test
+    void shouldUseDefaultOverlayDismissSelectorsWhenMissing() throws IOException {
+      Path file = write("target:\n  url: http://app.test\n");
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.browser().overlayDismissSelectors())
+          .isEqualTo(BrowserConfig.defaults().overlayDismissSelectors());
+    }
+
+    @Test
+    void shouldAcceptEmptyOverlayDismissSelectors() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              browser:
+                overlayDismissSelectors: []
+              """);
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.browser().overlayDismissSelectors()).isEmpty();
+    }
+  }
+
+  @Nested
+  class TargetFiles {
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"juice-shop", "dvwa"})
+    void shouldLoadAndWriteToTargetResultsDir(String target) {
+      WallhexConfig config = ConfigFile.load(Path.of("evaluation/targets", target + ".yaml"));
+
+      assertThat(config.requestsFile())
+          .isEqualTo(Path.of("evaluation/results", target, "wallhex-requests.json"));
+    }
+
+    @Test
+    void shouldNotCarryJuiceShopSelectorsForDvwa() {
+      WallhexConfig config = ConfigFile.load(Path.of("evaluation/targets/dvwa.yaml"));
+
+      assertThat(config.browser().overlayDismissSelectors()).isEmpty();
+    }
+  }
+
+  @Nested
+  class Errors {
+
+    @Test
+    void shouldReportMissingFile() {
+      Path file = dir.resolve("missing.yaml");
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("Config file not found")
+          .hasMessageContaining("missing.yaml");
+    }
+
+    @Test
+    void shouldRejectUnknownKey() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              crawling:
+                maxDeph: 3
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("maxDeph");
+    }
+
+    @Test
+    void shouldRejectMalformedValue() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              crawling:
+                maxDuration: ten minutes
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("maxDuration");
+    }
+
+    @Test
+    void shouldRejectInvalidValue() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              crawling:
+                maxDepth: -1
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("maxDepth must not be negative");
+    }
+
+    @ParameterizedTest(name = "yaml=\"{0}\"")
+    @ValueSource(strings = {"---\n", "crawling:\n  maxDepth: 3\n", "target:\n  url: \"\"\n"})
+    void shouldRejectMissingTargetUrl(String yaml) throws IOException {
+      Path file = write(yaml);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("target.url is required");
+    }
+
+    @Test
+    void shouldRejectTargetUrlWithoutHost() throws IOException {
+      Path file = write("target:\n  url: not-a-url\n");
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("rootUrl has no host");
+    }
+  }
+}
