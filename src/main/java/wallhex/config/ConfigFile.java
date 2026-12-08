@@ -16,10 +16,6 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.CrawlingConfig;
 
-/**
- * Reads the YAML config file. The records below mirror the file; every field is nullable, so a key
- * left out of the file is {@code null} and falls back to the default.
- */
 public final class ConfigFile {
 
   public static final Path DEFAULT_REQUESTS_FILE = Path.of("wallhex-requests.json");
@@ -60,7 +56,6 @@ public final class ConfigFile {
   private static FileContent read(Path file) {
     try {
       FileContent content = MAPPER.readValue(Files.readString(file), FileContent.class);
-      // A YAML document with no content (e.g. only "---") is read as null.
       return requireNonNullElse(content, new FileContent(null, null, null, null));
     } catch (NoSuchFileException e) {
       throw new ConfigException("Config file not found: " + file, e);
@@ -72,7 +67,6 @@ public final class ConfigFile {
     }
   }
 
-  /** The YAML key where Jackson failed, e.g. {@code crawling.maxDepth}. */
   private static String keyOf(JacksonException e) {
     List<String> parts = new ArrayList<>();
     for (JacksonException.Reference ref : e.getPath()) {

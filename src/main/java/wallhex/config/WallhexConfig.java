@@ -5,7 +5,6 @@ import java.util.Objects;
 import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.CrawlingConfig;
 
-/** Everything one run needs, built from the config file and the defaults. */
 public record WallhexConfig(
     String targetUrl, CrawlingConfig crawling, BrowserConfig browser, Path requestsFile) {
 
