@@ -13,7 +13,7 @@ import wallhex.crawler.engine.CrawlerEngine;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.crawler.policy.CrawlingPolicy;
 import wallhex.crawler.worker.CrawlerWorker;
-import wallhex.evaluation.RequestsFile;
+import wallhex.surface.RequestsFile;
 
 public class App {
 

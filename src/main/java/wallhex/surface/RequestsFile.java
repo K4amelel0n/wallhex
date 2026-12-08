@@ -1,4 +1,4 @@
-package wallhex.evaluation;
+package wallhex.surface;
 
 import java.io.IOException;
 import java.nio.file.Files;
