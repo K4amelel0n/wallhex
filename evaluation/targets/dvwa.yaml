@@ -1,0 +1,21 @@
+# Wallhex config for DVWA (make crawl TARGET=dvwa).
+# Keys left out fall back to the defaults in CrawlingConfig and BrowserConfig.
+# Durations are ISO-8601 (PT10M = 10 minutes, PT2S = 2 seconds).
+
+target:
+  # Matches DVWA_PORT in the Makefile (default 4280).
+  url: http://localhost:4280
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT10M
+  # allowedHosts left out: derived from target.url (localhost).
+
+browser:
+  clickTimeout: PT2S
+  # DVWA has no cookie banner; an empty list turns off the Juice Shop default.
+  overlayDismissSelectors: []
+
+output:
+  requestsFile: evaluation/results/dvwa/wallhex-requests.json

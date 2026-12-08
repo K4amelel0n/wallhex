@@ -5,11 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import wallhex.config.ConfigException;
+import wallhex.config.ConfigFile;
+import wallhex.config.WallhexConfig;
 import wallhex.crawler.browser.PlaywrightBrowser;
 import wallhex.crawler.engine.CrawlerEngine;
-import wallhex.crawler.model.BrowserConfig;
 import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.model.CrawlingConfig;
 import wallhex.crawler.policy.CrawlingPolicy;
 import wallhex.crawler.worker.CrawlerWorker;
 import wallhex.evaluation.RequestsFile;
@@ -18,20 +19,32 @@ public class App {
 
   private static final Logger log = LoggerFactory.getLogger(App.class);
 
-  private static final String DEFAULT_ROOT_URL = "http://localhost:3001";
-  private static final String DEFAULT_REQUESTS_FILE = "evaluation/results/wallhex-requests.json";
+  private static final String USAGE = "Usage: wallhex --config <file.yaml>";
 
   static void main(String[] args) {
-    String rootUrl = args.length > 0 ? args[0] : DEFAULT_ROOT_URL;
-    Path requestsFile = Path.of(args.length > 1 ? args[1] : DEFAULT_REQUESTS_FILE);
+    if (args.length != 2 || !args[0].equals("--config")) {
+      System.err.println(USAGE);
+      System.exit(2);
+      return;
+    }
+
+    WallhexConfig config;
+    try {
+      config = ConfigFile.load(Path.of(args[1]));
+    } catch (ConfigException e) {
+      log.error(e.getMessage());
+      System.exit(1);
+      return;
+    }
+
+    String rootUrl = config.targetUrl();
+    Path requestsFile = config.requestsFile();
     log.info("Crawling {}", rootUrl);
 
-    CrawlingConfig crawlingConfig = CrawlingConfig.forRoot(rootUrl);
-    CrawlingPolicy policy = new CrawlingPolicy(crawlingConfig);
-    BrowserConfig browserConfig =
-        BrowserConfig.defaults().withWaitHosts(crawlingConfig.allowedHosts());
+    CrawlingPolicy policy = new CrawlingPolicy(config.crawling());
     CrawlerEngine engine =
-        new CrawlerEngine(new CrawlerWorker(new PlaywrightBrowser(browserConfig)), policy, rootUrl);
+        new CrawlerEngine(
+            new CrawlerWorker(new PlaywrightBrowser(config.browser())), policy, rootUrl);
 
     CrawlResult result = engine.crawl();
 

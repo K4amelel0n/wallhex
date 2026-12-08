@@ -8,7 +8,8 @@ public record BrowserConfig(
     List<String> clickableSelectors,
     Duration clickTimeout,
     Duration networkWaitCap,
-    Set<String> waitHosts) {
+    Set<String> waitHosts,
+    List<String> overlayDismissSelectors) {
 
   public BrowserConfig {
     if (clickableSelectors == null || clickableSelectors.isEmpty()) {
@@ -28,6 +29,14 @@ public record BrowserConfig(
       throw new IllegalArgumentException("waitHosts must not be null");
     }
     waitHosts = Set.copyOf(waitHosts);
+
+    if (overlayDismissSelectors == null) {
+      throw new IllegalArgumentException("overlayDismissSelectors must not be null");
+    }
+    if (overlayDismissSelectors.stream().anyMatch(s -> s == null || s.isBlank())) {
+      throw new IllegalArgumentException("overlayDismissSelectors must not contain blank entries");
+    }
+    overlayDismissSelectors = List.copyOf(overlayDismissSelectors);
   }
 
   public static BrowserConfig defaults() {
@@ -35,22 +44,32 @@ public record BrowserConfig(
         List.of("button", "a[href]", "input[type=\"submit\"]", "input[type=\"button\"]"),
         Duration.ofSeconds(2),
         Duration.ofSeconds(1),
-        Set.of());
+        Set.of(),
+        List.of(".cc-window .cc-dismiss", ".cc-window .cc-btn"));
   }
 
   public BrowserConfig withClickableSelectors(List<String> newClickableSelectors) {
-    return new BrowserConfig(newClickableSelectors, clickTimeout, networkWaitCap, waitHosts);
+    return new BrowserConfig(
+        newClickableSelectors, clickTimeout, networkWaitCap, waitHosts, overlayDismissSelectors);
   }
 
   public BrowserConfig withClickTimeout(Duration newClickTimeout) {
-    return new BrowserConfig(clickableSelectors, newClickTimeout, networkWaitCap, waitHosts);
+    return new BrowserConfig(
+        clickableSelectors, newClickTimeout, networkWaitCap, waitHosts, overlayDismissSelectors);
   }
 
   public BrowserConfig withNetworkWaitCap(Duration newNetworkWaitCap) {
-    return new BrowserConfig(clickableSelectors, clickTimeout, newNetworkWaitCap, waitHosts);
+    return new BrowserConfig(
+        clickableSelectors, clickTimeout, newNetworkWaitCap, waitHosts, overlayDismissSelectors);
   }
 
   public BrowserConfig withWaitHosts(Set<String> newWaitHosts) {
-    return new BrowserConfig(clickableSelectors, clickTimeout, networkWaitCap, newWaitHosts);
+    return new BrowserConfig(
+        clickableSelectors, clickTimeout, networkWaitCap, newWaitHosts, overlayDismissSelectors);
+  }
+
+  public BrowserConfig withOverlayDismissSelectors(List<String> newOverlayDismissSelectors) {
+    return new BrowserConfig(
+        clickableSelectors, clickTimeout, networkWaitCap, waitHosts, newOverlayDismissSelectors);
   }
 }

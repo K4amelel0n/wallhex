@@ -18,6 +18,8 @@ endif
 EVAL_DIR := evaluation
 RESULTS_DIR := $(EVAL_DIR)/results/$(TARGET)
 ZAP_DIR := $(EVAL_DIR)/zap/$(TARGET)
+WALLHEX_CONFIG := $(EVAL_DIR)/targets/$(TARGET).yaml
+# Must match output.requestsFile in $(WALLHEX_CONFIG).
 WALLHEX_REQUESTS := $(RESULTS_DIR)/wallhex-requests.json
 ZAP_HAR := $(ZAP_DIR)/client-spider.har
 COMPARISON := $(RESULTS_DIR)/comparison.txt
@@ -31,7 +33,7 @@ EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
 
 start:
 	sh ./mvnw spotless:apply
-	sh ./mvnw compile exec:java -Dexec.mainClass=wallhex.App
+	sh ./mvnw compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(WALLHEX_CONFIG)"
 
 test:
 	sh ./mvnw test
@@ -52,7 +54,7 @@ setup-dvwa:
 	sh $(EVAL_DIR)/scripts/dvwa-setup.sh $(TARGET_URL)
 
 crawl: eval-up
-	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="$(TARGET_URL) $(WALLHEX_REQUESTS)"
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(WALLHEX_CONFIG)"
 	$(EVAL_COMPOSE) down
 
 zap: eval-up

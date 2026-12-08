@@ -1,0 +1,21 @@
+# Wallhex config for OWASP Juice Shop (make crawl TARGET=juice-shop).
+# Keys left out fall back to the defaults in CrawlingConfig and BrowserConfig.
+# Durations are ISO-8601 (PT10M = 10 minutes, PT2S = 2 seconds).
+
+target:
+  # Matches JUICE_SHOP_PORT in the Makefile (default 3001).
+  url: http://localhost:3001
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT10M
+  # allowedHosts left out: derived from target.url (localhost).
+
+browser:
+  clickTimeout: PT2S
+  # Juice Shop's cookie banner covers the page until it is dismissed.
+  overlayDismissSelectors: [".cc-window .cc-dismiss", ".cc-window .cc-btn"]
+
+output:
+  requestsFile: evaluation/results/juice-shop/wallhex-requests.json

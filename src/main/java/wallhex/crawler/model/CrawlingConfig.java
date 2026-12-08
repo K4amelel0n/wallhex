@@ -45,6 +45,15 @@ public record CrawlingConfig(
   }
 
   public static CrawlingConfig forRoot(String rootUrl) {
+    return new CrawlingConfig(
+        DEFAULT_MAX_DEPTH,
+        DEFAULT_MAX_STATES,
+        DEFAULT_MAX_DURATION,
+        Set.of(hostOf(rootUrl)),
+        DEFAULT_EXCLUDED_KEYWORDS);
+  }
+
+  public static String hostOf(String rootUrl) {
     if (rootUrl == null || rootUrl.isBlank()) {
       throw new IllegalArgumentException("rootUrl must not be blank");
     }
@@ -52,11 +61,6 @@ public record CrawlingConfig(
     if (host == null) {
       throw new IllegalArgumentException("rootUrl has no host: " + rootUrl);
     }
-    return new CrawlingConfig(
-        DEFAULT_MAX_DEPTH,
-        DEFAULT_MAX_STATES,
-        DEFAULT_MAX_DURATION,
-        Set.of(host.toLowerCase(Locale.ROOT)),
-        DEFAULT_EXCLUDED_KEYWORDS);
+    return host.toLowerCase(Locale.ROOT);
   }
 }
