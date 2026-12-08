@@ -3,11 +3,13 @@ package wallhex.surface;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
 
 public class FilteredRequestsTest {
 
@@ -31,6 +33,7 @@ public class FilteredRequestsTest {
 
       assertEquals(List.of(request), filtered.staticRequests());
       assertEquals(List.of(), filtered.testable());
+      assertEquals(List.of(), filtered.unanswered());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -51,6 +54,24 @@ public class FilteredRequestsTest {
 
       assertEquals(List.of(request), filtered.testable());
       assertEquals(List.of(), filtered.staticRequests());
+      assertEquals(List.of(), filtered.unanswered());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = {
+          "http://app.test/rest/products/search?q=a",
+          "http://app.test/main.js",
+          "/styles.css"
+        })
+    void shouldMarkRequestWithoutResponseAsUnanswered(String url) {
+      CapturedRequest request = new CapturedRequest(url, "GET", null, "fetch");
+
+      FilteredRequests filtered = FilteredRequests.from(List.of(request));
+
+      assertEquals(List.of(request), filtered.unanswered());
+      assertEquals(List.of(), filtered.testable());
+      assertEquals(List.of(), filtered.staticRequests());
     }
 
     @Test
@@ -58,12 +79,14 @@ public class FilteredRequestsTest {
       CapturedRequest search = get("http://app.test/rest/search");
       CapturedRequest script = get("http://app.test/main.js");
       CapturedRequest users = get("http://app.test/api/Users");
+      CapturedRequest failed = new CapturedRequest("http://app.test/rest", "GET", null, "fetch");
 
       FilteredRequests filtered =
-          FilteredRequests.from(List.of(search, script, users, search, script));
+          FilteredRequests.from(List.of(search, script, failed, users, search, script, failed));
 
       assertEquals(List.of(search, users, search), filtered.testable());
       assertEquals(List.of(script, script), filtered.staticRequests());
+      assertEquals(List.of(failed, failed), filtered.unanswered());
     }
 
     @Test
@@ -72,10 +95,12 @@ public class FilteredRequestsTest {
 
       assertEquals(List.of(), filtered.testable());
       assertEquals(List.of(), filtered.staticRequests());
+      assertEquals(List.of(), filtered.unanswered());
     }
 
     private CapturedRequest get(String url) {
-      return new CapturedRequest(url, "GET", null, "fetch");
+      return new CapturedRequest(
+          url, "GET", null, "fetch", Map.of(), new CapturedResponse(200, Map.of(), 0, 1));
     }
   }
 }

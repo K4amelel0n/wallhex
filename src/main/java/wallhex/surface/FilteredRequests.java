@@ -5,24 +5,30 @@ import java.util.List;
 import wallhex.crawler.model.CapturedRequest;
 
 public record FilteredRequests(
-    List<CapturedRequest> testable, List<CapturedRequest> staticRequests) {
+    List<CapturedRequest> testable,
+    List<CapturedRequest> staticRequests,
+    List<CapturedRequest> unanswered) {
 
   public FilteredRequests {
     testable = List.copyOf(testable);
     staticRequests = List.copyOf(staticRequests);
+    unanswered = List.copyOf(unanswered);
   }
 
   public static FilteredRequests from(List<CapturedRequest> requests) {
     List<CapturedRequest> testable = new ArrayList<>();
     List<CapturedRequest> staticRequests = new ArrayList<>();
+    List<CapturedRequest> unanswered = new ArrayList<>();
     for (CapturedRequest request : requests) {
-      if (StaticResource.isStatic(pathOf(request.url()))) {
+      if (request.response() == null) {
+        unanswered.add(request);
+      } else if (StaticResource.isStatic(pathOf(request.url()))) {
         staticRequests.add(request);
       } else {
         testable.add(request);
       }
     }
-    return new FilteredRequests(testable, staticRequests);
+    return new FilteredRequests(testable, staticRequests, unanswered);
   }
 
   static String pathOf(String url) {
