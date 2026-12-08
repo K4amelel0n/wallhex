@@ -51,7 +51,14 @@ public record AttackSurface(
       staticEndpoints.add(
           VectorExtractor.extract(request.method(), request.url(), request.body()).endpoint());
     }
-    return new AttackSurface(endpoints, staticEndpoints, Set.of(), vectors);
+    Set<Endpoint> excludedEndpoints = new LinkedHashSet<>();
+    for (CapturedRequest request : filtered.unanswered()) {
+      excludedEndpoints.add(
+          VectorExtractor.extract(request.method(), request.url(), request.body()).endpoint());
+    }
+    excludedEndpoints.removeAll(endpoints);
+    excludedEndpoints.removeAll(staticEndpoints);
+    return new AttackSurface(endpoints, staticEndpoints, excludedEndpoints, vectors);
   }
 
   public static AttackSurface fromCrawlResult(CrawlResult result) {
@@ -68,21 +75,7 @@ public record AttackSurface(
 
   public static AttackSurface fromHar(Path harFile) {
     try {
-      List<CapturedRequest> entries = HarReader.read(harFile);
-      List<CapturedRequest> answered =
-          entries.stream().filter(request -> request.response() != null).toList();
-      Set<Endpoint> excluded = new LinkedHashSet<>();
-      for (CapturedRequest request : entries) {
-        if (request.response() == null) {
-          excluded.add(
-              VectorExtractor.extract(request.method(), request.url(), request.body()).endpoint());
-        }
-      }
-      AttackSurface surface = fromRequests(answered);
-      excluded.removeAll(surface.endpoints());
-      excluded.removeAll(surface.staticEndpoints());
-      return new AttackSurface(
-          surface.endpoints(), surface.staticEndpoints(), excluded, surface.vectors());
+      return fromRequests(HarReader.read(harFile));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

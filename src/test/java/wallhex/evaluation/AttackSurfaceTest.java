@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.model.CapturedResponse;
 import wallhex.surface.StaticResource;
 
 public class AttackSurfaceTest {
@@ -27,8 +29,8 @@ public class AttackSurfaceTest {
       AttackSurface surface =
           AttackSurface.fromRequests(
               List.of(
-                  new CapturedRequest("http://app.test/rest/search?q=a", "GET", null, "fetch"),
-                  new CapturedRequest("http://app.test/main.js", "GET", null, "script")));
+                  answered("http://app.test/rest/search?q=a", "fetch"),
+                  answered("http://app.test/main.js", "script")));
 
       assertEquals(Set.of(new Endpoint("GET", "/rest/search")), surface.endpoints());
       assertEquals(Set.of(new Endpoint("GET", "/main.js")), surface.staticEndpoints());
@@ -37,8 +39,7 @@ public class AttackSurfaceTest {
     @Test
     void shouldNotCreateVectorsFromStaticRequest() {
       AttackSurface surface =
-          AttackSurface.fromRequests(
-              List.of(new CapturedRequest("http://app.test/main.js?v=123", "GET", null, "script")));
+          AttackSurface.fromRequests(List.of(answered("http://app.test/main.js?v=123", "script")));
 
       assertEquals(Set.of(), surface.vectors());
     }
@@ -47,8 +48,7 @@ public class AttackSurfaceTest {
     void shouldClassifyByPathNotByQuery() {
       AttackSurface surface =
           AttackSurface.fromRequests(
-              List.of(
-                  new CapturedRequest("http://app.test/rest/file?name=a.js", "GET", null, "xhr")));
+              List.of(answered("http://app.test/rest/file?name=a.js", "xhr")));
 
       assertEquals(Set.of(new Endpoint("GET", "/rest/file")), surface.endpoints());
       assertEquals(Set.of(), surface.staticEndpoints());
@@ -68,11 +68,40 @@ public class AttackSurfaceTest {
     void shouldClassifyByNormalizedEndpointPath(String url) {
       Endpoint endpoint = VectorExtractor.extract("GET", url, null).endpoint();
 
-      AttackSurface surface =
-          AttackSurface.fromRequests(List.of(new CapturedRequest(url, "GET", null, "fetch")));
+      AttackSurface surface = AttackSurface.fromRequests(List.of(answered(url, "fetch")));
 
       assertEquals(
           StaticResource.isStatic(endpoint.path()), surface.staticEndpoints().contains(endpoint));
+    }
+
+    @Test
+    void shouldExcludeEndpointWithoutResponse() {
+      AttackSurface surface =
+          AttackSurface.fromRequests(
+              List.of(
+                  answered("http://app.test/rest/search", "fetch"),
+                  new CapturedRequest("http://app.test/rest", "GET", null, "fetch")));
+
+      assertEquals(Set.of(new Endpoint("GET", "/rest/search")), surface.endpoints());
+      assertEquals(Set.of(new Endpoint("GET", "/rest")), surface.excludedEndpoints());
+    }
+
+    @Test
+    void shouldNotExcludeEndpointThatAlsoHasAResponse() {
+      AttackSurface surface =
+          AttackSurface.fromRequests(
+              List.of(
+                  answered("http://app.test/api/Feedbacks/", "fetch"),
+                  new CapturedRequest("http://app.test/api/Feedbacks", "GET", null, "fetch"),
+                  answered("http://app.test/main.js", "script"),
+                  new CapturedRequest("http://app.test/main.js", "GET", null, "script")));
+
+      assertEquals(Set.of(), surface.excludedEndpoints());
+    }
+
+    private CapturedRequest answered(String url, String resourceType) {
+      return new CapturedRequest(
+          url, "GET", null, resourceType, Map.of(), new CapturedResponse(200, Map.of(), 0, 1));
     }
   }
 
