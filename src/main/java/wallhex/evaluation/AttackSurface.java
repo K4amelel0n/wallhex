@@ -9,6 +9,7 @@ import java.util.Set;
 import wallhex.crawler.model.CapturedRequest;
 import wallhex.crawler.model.CrawlResult;
 import wallhex.surface.FilteredRequests;
+import wallhex.surface.RequestsFile;
 
 public record AttackSurface(
     Set<Endpoint> endpoints,
