@@ -6,17 +6,16 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import wallhex.surface.PathNormalizer;
 
 public final class VectorExtractor {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
-  private static final Pattern ONLY_DIGITS = Pattern.compile("\\d+");
 
   private VectorExtractor() {}
 
@@ -35,7 +34,8 @@ public final class VectorExtractor {
     String query = queryStart < 0 ? "" : withoutFragment.substring(queryStart + 1);
 
     Endpoint endpoint =
-        new Endpoint(method.toUpperCase(Locale.ROOT), normalizePath(pathOf(beforeQuery)));
+        new Endpoint(
+            method.toUpperCase(Locale.ROOT), PathNormalizer.normalize(pathOf(beforeQuery)));
 
     Set<AttackVector> vectors = new LinkedHashSet<>();
     formNames(query)
@@ -57,15 +57,6 @@ public final class VectorExtractor {
     }
     int pathStart = urlWithoutQuery.indexOf('/', scheme + 3);
     return pathStart < 0 ? "/" : urlWithoutQuery.substring(pathStart);
-  }
-
-  static String normalizePath(String path) {
-    String segments =
-        Stream.of(path.split("/", -1))
-            .filter(segment -> !segment.isEmpty())
-            .map(segment -> ONLY_DIGITS.matcher(segment).matches() ? "{id}" : segment)
-            .collect(Collectors.joining("/"));
-    return "/" + segments;
   }
 
   private static Collection<String> bodyNames(String body) {
