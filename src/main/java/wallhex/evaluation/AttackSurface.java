@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CrawlResult;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.result.CrawlResult;
 import wallhex.surface.FilteredRequests;
 import wallhex.surface.RequestsFile;
 

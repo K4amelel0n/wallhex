@@ -19,12 +19,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.browser.PlaywrightBrowser;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.model.CrawlingConfig;
-import wallhex.crawler.model.SubmitTask;
-import wallhex.crawler.model.TaskRequest;
-import wallhex.crawler.policy.CrawlingPolicy;
+import wallhex.crawler.capture.TaskRequest;
+import wallhex.crawler.config.BrowserConfig;
+import wallhex.crawler.config.CrawlingConfig;
+import wallhex.crawler.result.CrawlResult;
+import wallhex.crawler.scheduling.CrawlingPolicy;
+import wallhex.crawler.task.SubmitTask;
 import wallhex.crawler.worker.CrawlerWorker;
 
 class CrawlerEngineFormEndToEndTest {

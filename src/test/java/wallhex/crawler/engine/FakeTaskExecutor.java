@@ -6,18 +6,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import wallhex.crawler.browser.BrowserObservation;
+import wallhex.crawler.browser.ElementTarget;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.event.CrawlEvent;
 import wallhex.crawler.event.CrawlListener;
+import wallhex.crawler.form.FormTarget;
 import wallhex.crawler.graph.ReplayPath;
-import wallhex.crawler.model.BrowserObservation;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.ClickTask;
-import wallhex.crawler.model.CrawlTask;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.ExecutionError;
-import wallhex.crawler.model.FormTarget;
-import wallhex.crawler.model.SubmitTask;
+import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.result.ExecutionError;
+import wallhex.crawler.task.ClickTask;
+import wallhex.crawler.task.CrawlTask;
+import wallhex.crawler.task.SubmitTask;
 import wallhex.crawler.worker.TaskExecutor;
 
 class FakeTaskExecutor implements TaskExecutor {

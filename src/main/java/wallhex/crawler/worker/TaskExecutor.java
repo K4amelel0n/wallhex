@@ -1,9 +1,9 @@
 package wallhex.crawler.worker;
 
+import wallhex.crawler.browser.BrowserObservation;
 import wallhex.crawler.event.CrawlListener;
 import wallhex.crawler.graph.ReplayPath;
-import wallhex.crawler.model.BrowserObservation;
-import wallhex.crawler.model.CrawlTask;
+import wallhex.crawler.task.CrawlTask;
 
 public interface TaskExecutor extends AutoCloseable {
 

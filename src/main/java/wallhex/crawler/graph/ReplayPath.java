@@ -1,7 +1,7 @@
 package wallhex.crawler.graph;
 
 import java.util.List;
-import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.browser.ElementTarget;
 
 public record ReplayPath(String startUrl, List<ElementTarget> actions) {
 

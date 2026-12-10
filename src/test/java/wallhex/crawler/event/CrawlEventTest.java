@@ -10,12 +10,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.ClickTask;
-import wallhex.crawler.model.CrawlTask;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.ExecutionError;
+import wallhex.crawler.browser.ElementTarget;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.result.ExecutionError;
+import wallhex.crawler.task.ClickTask;
+import wallhex.crawler.task.CrawlTask;
 
 class CrawlEventTest {
 
