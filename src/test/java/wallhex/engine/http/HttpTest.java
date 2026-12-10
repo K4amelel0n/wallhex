@@ -24,7 +24,6 @@ import tools.jackson.databind.json.JsonMapper;
 import wallhex.crawler.model.CapturedRequest;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Location;
-import wallhex.engine.model.Sample;
 
 public class HttpTest {
 
@@ -94,7 +93,7 @@ public class HttpTest {
       CapturedRequest request = get("/api/users/7/profile");
       InsertionPoint point = new InsertionPoint(request, Location.PATH, "2", "7");
 
-      http.send(new Sample(request), Mutation.setParam(point, "8 x/y"));
+      http.send(request, Mutation.setParam(point, "8 x/y"));
 
       assertThat(last().rawPath()).isEqualTo("/api/users/8%20x%2Fy/profile");
     }
@@ -104,7 +103,7 @@ public class HttpTest {
       CapturedRequest request = get("/search?id=3&sort=a");
       InsertionPoint point = new InsertionPoint(request, Location.QUERY, "id", "3");
 
-      http.send(new Sample(request), Mutation.setParam(point, "1' OR '1'='1"));
+      http.send(request, Mutation.setParam(point, "1' OR '1'='1"));
 
       assertThat(last().rawQuery()).isEqualTo("id=1%27+OR+%271%27%3D%271&sort=a");
     }
@@ -119,7 +118,7 @@ public class HttpTest {
               Map.of("content-type", "application/x-www-form-urlencoded"));
       InsertionPoint point = new InsertionPoint(request, Location.FORM, "user", "bob");
 
-      http.send(new Sample(request), Mutation.setParam(point, "<a&b>"));
+      http.send(request, Mutation.setParam(point, "<a&b>"));
 
       assertThat(last().body()).isEqualTo("user=%3Ca%26b%3E&pass=secret");
     }
@@ -134,7 +133,7 @@ public class HttpTest {
               Map.of("content-type", "application/json"));
       InsertionPoint point = new InsertionPoint(request, Location.JSON, "items[0].id", "1");
 
-      http.send(new Sample(request), Mutation.setParam(point, "1 OR 1=1"));
+      http.send(request, Mutation.setParam(point, "1 OR 1=1"));
 
       JsonNode sent = JsonMapper.builder().build().readTree(last().body());
       assertThat(sent.get("items").get(0).get("id").isString()).isTrue();
@@ -147,7 +146,7 @@ public class HttpTest {
       CapturedRequest request = request("/", "GET", null, Map.of("x-token", "abc"));
       InsertionPoint point = new InsertionPoint(request, Location.HEADER, "x-token", "abc");
 
-      http.send(new Sample(request), Mutation.setParam(point, "evil"));
+      http.send(request, Mutation.setParam(point, "evil"));
 
       assertThat(last().headers().getFirst("X-Token")).isEqualTo("evil");
     }
@@ -158,27 +157,27 @@ public class HttpTest {
           request("/", "GET", null, Map.of("cookie", "theme=dark; session=xyz"));
       InsertionPoint point = new InsertionPoint(request, Location.COOKIE, "session", "xyz");
 
-      http.send(new Sample(request), Mutation.setParam(point, "evil"));
+      http.send(request, Mutation.setParam(point, "evil"));
 
       assertThat(last().headers().getFirst("Cookie")).isEqualTo("theme=dark; session=evil");
     }
 
     @Test
     void shouldAddHeader() throws Exception {
-      http.send(new Sample(get("/")), Mutation.addHeader("X-Forwarded-For", "10.0.0.1"));
+      http.send(get("/"), Mutation.addHeader("X-Forwarded-For", "10.0.0.1"));
 
       assertThat(last().headers().getFirst("X-Forwarded-For")).isEqualTo("10.0.0.1");
     }
 
     @Test
     void shouldOverrideMethod() throws Exception {
-      http.send(new Sample(get("/")), Mutation.method("OPTIONS"));
+      http.send(get("/"), Mutation.method("OPTIONS"));
 
       assertThat(last().method()).isEqualTo("OPTIONS");
     }
 
     @Test
-    void shouldSendSampleUnchangedWithoutMutation() throws Exception {
+    void shouldSendRequestUnchangedWithoutMutation() throws Exception {
       CapturedRequest request =
           request(
               "/items?page=2",
@@ -186,7 +185,7 @@ public class HttpTest {
               "{\"a\":1}",
               Map.of("content-type", "application/json", "x-token", "abc"));
 
-      http.send(new Sample(request), Mutation.none());
+      http.send(request, Mutation.none());
 
       assertThat(last().method()).isEqualTo("PUT");
       assertThat(last().rawPath()).isEqualTo("/items");
@@ -196,12 +195,11 @@ public class HttpTest {
     }
 
     @Test
-    void shouldLeaveOriginalSampleUnchanged() throws Exception {
+    void shouldLeaveOriginalRequestUnchanged() throws Exception {
       Map<String, String> headers =
           Map.of("content-type", "application/json", "cookie", "session=xyz", "x-token", "abc");
       String body = "{\"user\":{\"name\":\"bob\"}}";
       CapturedRequest request = request("/api/users/7?id=3", "POST", body, headers);
-      Sample sample = new Sample(request);
       List<Mutation> mutations =
           List.of(
               Mutation.setParam(new InsertionPoint(request, Location.PATH, "2", "7"), "8"),
@@ -216,10 +214,9 @@ public class HttpTest {
               Mutation.method("DELETE"));
 
       for (Mutation mutation : mutations) {
-        http.send(sample, mutation);
+        http.send(request, mutation);
       }
 
-      assertThat(sample.request()).isSameAs(request);
       assertThat(request)
           .isEqualTo(
               new CapturedRequest(base + "/api/users/7?id=3", "POST", body, "fetch", headers));
@@ -240,7 +237,7 @@ public class HttpTest {
                   "accept-encoding", "gzip",
                   "x-kept", "1"));
 
-      Exchange exchange = http.send(new Sample(request), Mutation.none());
+      Exchange exchange = http.send(request, Mutation.none());
 
       assertThat(exchange.request().headers()).containsOnlyKeys("x-kept");
       assertThat(last().headers().getFirst("Host")).isNotEqualTo("other.test");
@@ -251,7 +248,7 @@ public class HttpTest {
       CapturedRequest request = get("/a?b=1#frag");
       InsertionPoint point = new InsertionPoint(request, Location.QUERY, "b", "1");
 
-      Exchange exchange = http.send(new Sample(request), Mutation.setParam(point, "2"));
+      Exchange exchange = http.send(request, Mutation.setParam(point, "2"));
 
       assertThat(exchange.request().method()).isEqualTo("GET");
       assertThat(exchange.request().uri()).hasToString(base + "/a?b=2");
@@ -268,11 +265,11 @@ public class HttpTest {
     @Test
     void shouldRefuseOnceLimitIsReached() throws Exception {
       try (Http limited = new Http(2)) {
-        Sample sample = new Sample(get("/"));
-        limited.send(sample, Mutation.none());
-        limited.send(sample, Mutation.none());
+        CapturedRequest request = get("/");
+        limited.send(request, Mutation.none());
+        limited.send(request, Mutation.none());
 
-        assertThatThrownBy(() -> limited.send(sample, Mutation.none()))
+        assertThatThrownBy(() -> limited.send(request, Mutation.none()))
             .isInstanceOf(RequestBudgetExceededException.class);
         assertThat(received).hasSize(2);
       }
@@ -281,7 +278,7 @@ public class HttpTest {
     @Test
     void shouldRefuseEveryRequestWithZeroLimit() {
       try (Http limited = new Http(0)) {
-        assertThatThrownBy(() -> limited.send(new Sample(get("/")), Mutation.none()))
+        assertThatThrownBy(() -> limited.send(get("/"), Mutation.none()))
             .isInstanceOf(RequestBudgetExceededException.class);
         assertThat(received).isEmpty();
       }
@@ -298,7 +295,7 @@ public class HttpTest {
 
     @Test
     void shouldNotFollowByDefault() throws Exception {
-      Exchange exchange = http.send(new Sample(get("/redirect")), Mutation.none());
+      Exchange exchange = http.send(get("/redirect"), Mutation.none());
 
       assertThat(exchange.response().status()).isEqualTo(302);
       assertThat(exchange.response().headers()).containsEntry("location", List.of("/target"));
@@ -307,8 +304,7 @@ public class HttpTest {
 
     @Test
     void shouldFollowWhenAsked() throws Exception {
-      Exchange exchange =
-          http.send(new Sample(get("/redirect")), Mutation.none().followingRedirects());
+      Exchange exchange = http.send(get("/redirect"), Mutation.none().followingRedirects());
 
       assertThat(exchange.response().status()).isEqualTo(200);
       assertThat(last().rawPath()).isEqualTo("/target");

@@ -49,7 +49,7 @@ public class RepresentativesTest {
     }
 
     @Test
-    void shouldKeepOneSamplePerEndpointWithFirstSeenRequest() {
+    void shouldKeepOneRequestPerEndpointWithFirstSeenRequest() {
       CapturedRequest first = request("GET", "http://app.test/p/1?id=1");
       CapturedRequest second = request("GET", "http://app.test/p/2?id=5&sort=a");
       CapturedRequest post = request("POST", "http://app.test/p/3");
@@ -58,9 +58,7 @@ public class RepresentativesTest {
       Representatives representatives =
           Representatives.from(List.of(first, second, post, other), NO_EXCLUSIONS);
 
-      assertThat(representatives.samples())
-          .extracting(Sample::request)
-          .containsExactly(first, post, other);
+      assertThat(representatives.requests()).containsExactly(first, post, other);
     }
 
     @Test
@@ -73,7 +71,7 @@ public class RepresentativesTest {
       Representatives representatives =
           Representatives.from(List.of(logout, delete, kept), exclusions);
 
-      assertThat(representatives.samples()).extracting(Sample::request).containsExactly(kept);
+      assertThat(representatives.requests()).containsExactly(kept);
       assertThat(representatives.insertionPoints())
           .extracting(InsertionPoint::request)
           .containsOnly(kept);
@@ -83,7 +81,7 @@ public class RepresentativesTest {
     void shouldGiveEmptyResultForNoRequests() {
       Representatives representatives = Representatives.from(List.of(), NO_EXCLUSIONS);
 
-      assertThat(representatives.samples()).isEmpty();
+      assertThat(representatives.requests()).isEmpty();
       assertThat(representatives.insertionPoints()).isEmpty();
     }
   }

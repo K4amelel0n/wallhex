@@ -5,25 +5,26 @@ import java.util.List;
 import java.util.Map;
 import wallhex.crawler.model.CapturedRequest;
 
-public record Representatives(List<Sample> samples, List<InsertionPoint> insertionPoints) {
+public record Representatives(
+    List<CapturedRequest> requests, List<InsertionPoint> insertionPoints) {
 
   public Representatives {
-    samples = List.copyOf(samples);
+    requests = List.copyOf(requests);
     insertionPoints = List.copyOf(insertionPoints);
   }
 
   public static Representatives from(List<CapturedRequest> requests, RequestExclusions exclusions) {
-    Map<EndpointKey, Sample> samples = new LinkedHashMap<>();
+    Map<EndpointKey, CapturedRequest> endpoints = new LinkedHashMap<>();
     Map<InsertionPointKey, InsertionPoint> points = new LinkedHashMap<>();
     for (CapturedRequest request : requests) {
       if (exclusions.excludes(request)) {
         continue;
       }
-      samples.putIfAbsent(EndpointKey.of(request), new Sample(request));
+      endpoints.putIfAbsent(EndpointKey.of(request), request);
       for (InsertionPoint point : InsertionPointExtractor.extract(request)) {
         points.putIfAbsent(point.key(), point);
       }
     }
-    return new Representatives(List.copyOf(samples.values()), List.copyOf(points.values()));
+    return new Representatives(List.copyOf(endpoints.values()), List.copyOf(points.values()));
   }
 }
