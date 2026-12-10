@@ -26,6 +26,7 @@ import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
+import wallhex.surface.CrawlStatsFile;
 import wallhex.surface.FilteredRequests;
 import wallhex.surface.RequestsFile;
 
@@ -106,6 +107,10 @@ public class App {
 
     RequestsFile.write(result, requestsFile);
     log.info("Requests saved to {}", requestsFile);
+
+    Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
+    CrawlStatsFile.write(result, statsFile);
+    log.info("Crawl stats saved to {}", statsFile);
     return RequestsFile.requestsOf(result);
   }
 

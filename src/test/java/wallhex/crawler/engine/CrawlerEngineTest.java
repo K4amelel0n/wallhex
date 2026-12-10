@@ -716,6 +716,27 @@ class CrawlerEngineTest {
   }
 
   @Nested
+  class DurationOfCrawl {
+
+    @Test
+    void shouldMeasureDurationWithClock() {
+      var clock = new MutableClock();
+      var fake = fourStateApp().timed(clock, Duration.ofSeconds(1), Duration.ofSeconds(1));
+
+      var result = crawl(fake, limits(5, 50, Duration.ofSeconds(3)), clock);
+
+      assertEquals(Duration.ofSeconds(3), result.duration());
+    }
+
+    @Test
+    void shouldReportZeroDurationWhenClockDoesNotMove() {
+      var result = crawl(fourStateApp(), limits(5, 50, Duration.ofSeconds(3)), new MutableClock());
+
+      assertEquals(Duration.ZERO, result.duration());
+    }
+  }
+
+  @Nested
   class Resources {
 
     @Test

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +139,7 @@ public class RequestsFileTest {
         List.of(),
         List.of(),
         new CrawlCounters(0, 0, 0, 0, 0, Map.of()),
-        List.of());
+        List.of(),
+        Duration.ZERO);
   }
 }

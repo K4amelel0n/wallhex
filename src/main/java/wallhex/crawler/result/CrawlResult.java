@@ -1,5 +1,6 @@
 package wallhex.crawler.result;
 
+import java.time.Duration;
 import java.util.List;
 import wallhex.crawler.capture.PageRequest;
 import wallhex.crawler.capture.TaskRequest;
@@ -14,7 +15,8 @@ public record CrawlResult(
     List<TaskForm> forms,
     List<PageForm> pageForms,
     CrawlCounters counters,
-    List<ExecutionError> failures) {
+    List<ExecutionError> failures,
+    Duration duration) {
 
   public CrawlResult {
     if (graph == null) {
@@ -22,6 +24,9 @@ public record CrawlResult(
     }
     if (counters == null) {
       throw new IllegalArgumentException("counters must not be null");
+    }
+    if (duration == null) {
+      throw new IllegalArgumentException("duration must not be null");
     }
     requests = List.copyOf(requests);
     pageRequests = List.copyOf(pageRequests);
