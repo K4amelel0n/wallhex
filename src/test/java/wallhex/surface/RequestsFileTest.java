@@ -137,6 +137,7 @@ public class RequestsFileTest {
         List.of(new PageRequest(HOME, pageRequest)),
         List.of(),
         List.of(),
-        new CrawlCounters(0, 0, 0, 0, 0));
+        new CrawlCounters(0, 0, 0, 0, 0, Map.of()),
+        List.of());
   }
 }

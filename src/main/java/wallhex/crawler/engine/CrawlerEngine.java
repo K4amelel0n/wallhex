@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -21,6 +23,8 @@ import wallhex.crawler.graph.ClientGraph;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.result.CrawlCounters;
 import wallhex.crawler.result.CrawlResult;
+import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.result.ExecutionError;
 import wallhex.crawler.scheduling.CrawlingPolicy;
 import wallhex.crawler.scheduling.TaskQueue;
 import wallhex.crawler.task.ClickTask;
@@ -53,6 +57,8 @@ public class CrawlerEngine {
   private int failedTasks;
   private int reloadsAvoided;
   private int skippedByPolicy;
+  private Map<ErrorKind, Integer> failuresByKind;
+  private List<ExecutionError> failures;
 
   public CrawlerEngine(TaskExecutor executor, CrawlingPolicy policy, String rootUrl) {
     this(executor, policy, rootUrl, Clock.systemUTC());
@@ -92,6 +98,8 @@ public class CrawlerEngine {
       failedTasks = 0;
       reloadsAvoided = 0;
       skippedByPolicy = 0;
+      failuresByKind = new EnumMap<>(ErrorKind.class);
+      failures = new ArrayList<>();
 
       Instant start = clock.instant();
 
@@ -125,7 +133,13 @@ public class CrawlerEngine {
           forms,
           pageForms,
           new CrawlCounters(
-              executedTasks, failedTasks, reloadsAvoided, queue.pendingCount(), skippedByPolicy));
+              executedTasks,
+              failedTasks,
+              reloadsAvoided,
+              queue.pendingCount(),
+              skippedByPolicy,
+              failuresByKind),
+          failures);
     }
   }
 
@@ -164,7 +178,7 @@ public class CrawlerEngine {
       log.warn("  Executor reported no outcome, counting the task as failed");
       queue.fail(task);
       executedTasks++;
-      failedTasks++;
+      recordFailure(new ExecutionError(task, ErrorKind.NO_OUTCOME, "executor reported no outcome"));
     }
   }
 
@@ -258,10 +272,16 @@ public class CrawlerEngine {
       case CrawlEvent.TaskFailed e -> {
         queue.fail(e.task());
         executedTasks++;
-        failedTasks++;
+        recordFailure(e.error());
         log.warn("  FAILED [{}] {}", e.error().kind(), e.error().message());
       }
     }
+  }
+
+  private void recordFailure(ExecutionError error) {
+    failedTasks++;
+    failuresByKind.merge(error.kind(), 1, Integer::sum);
+    failures.add(error);
   }
 
   private ReplayPath pathToForm(SubmitTask submit) {
