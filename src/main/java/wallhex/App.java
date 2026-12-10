@@ -1,18 +1,31 @@
 package wallhex;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import wallhex.config.ConfigException;
 import wallhex.config.ConfigFile;
+import wallhex.config.Stage;
 import wallhex.config.WallhexConfig;
 import wallhex.crawler.browser.PlaywrightBrowser;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.engine.CrawlerEngine;
 import wallhex.crawler.result.CrawlResult;
 import wallhex.crawler.scheduling.CrawlingPolicy;
 import wallhex.crawler.worker.CrawlerWorker;
+import wallhex.engine.TestEngine;
+import wallhex.engine.config.EngineConfig;
+import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingsFile;
+import wallhex.engine.finding.Reporter;
+import wallhex.engine.http.Http;
+import wallhex.engine.model.RequestExclusions;
+import wallhex.engine.rule.Rule;
+import wallhex.engine.rule.RuleRegistry;
+import wallhex.surface.FilteredRequests;
 import wallhex.surface.RequestsFile;
 
 public class App {
@@ -20,6 +33,8 @@ public class App {
   private static final Logger log = LoggerFactory.getLogger(App.class);
 
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
+  private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
+  private static final List<Rule> RULES = List.of();
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
@@ -37,6 +52,28 @@ public class App {
       return;
     }
 
+    try {
+      List<CapturedRequest> requests =
+          config.runs(Stage.CRAWL) ? crawl(config) : readRequests(config.engine());
+      if (config.runs(Stage.TEST)) {
+        runTests(config.engine(), requests);
+      }
+    } catch (IOException | JacksonException e) {
+      log.error("Wallhex failed: {}", e.getMessage());
+      System.exit(1);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      log.error("Wallhex interrupted");
+      System.exit(1);
+    }
+  }
+
+  private static List<CapturedRequest> readRequests(EngineConfig config) throws IOException {
+    log.info("Reading requests from {}", config.requestsFile());
+    return RequestsFile.read(config.requestsFile());
+  }
+
+  private static List<CapturedRequest> crawl(WallhexConfig config) throws IOException {
     String rootUrl = config.targetUrl();
     Path requestsFile = config.requestsFile();
     log.info("Crawling {}", rootUrl);
@@ -65,11 +102,28 @@ public class App {
     log.info("Forms captured: {}", result.forms().size());
     log.info("Forms captured on page loads: {}", result.pageForms().size());
 
-    try {
-      RequestsFile.write(result, requestsFile);
-      log.info("Requests saved to {}", requestsFile);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    RequestsFile.write(result, requestsFile);
+    log.info("Requests saved to {}", requestsFile);
+    return RequestsFile.requestsOf(result);
+  }
+
+  private static void runTests(EngineConfig config, List<CapturedRequest> requests)
+      throws IOException, InterruptedException {
+    List<CapturedRequest> testable = FilteredRequests.from(requests).testable();
+    log.info("Testing {} of {} requests", testable.size(), requests.size());
+
+    Reporter reporter = new Reporter();
+    RequestExclusions exclusions =
+        new RequestExclusions(config.excludedPathKeywords(), config.excludedMethods());
+    int failedTasks;
+    try (Http http = new Http(NO_REQUEST_LIMIT)) {
+      RuleRegistry registry = new RuleRegistry(RULES, http, reporter);
+      failedTasks = new TestEngine(registry, exclusions, http).run(testable);
     }
+
+    List<Finding> findings = reporter.findings();
+    FindingsFile.write(findings, config.findingsFile());
+    log.info("Findings: {}, failed tasks: {}", findings.size(), failedTasks);
+    log.info("Findings saved to {}", config.findingsFile());
   }
 }
