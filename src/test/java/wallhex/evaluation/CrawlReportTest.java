@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.surface.CrawlStats;
 
 public class CrawlReportTest {
@@ -56,6 +57,7 @@ public class CrawlReportTest {
               3,
               4,
               5,
+              Map.of(SkipReason.DEPTH, 3, SkipReason.OUT_OF_SCOPE, 2),
               Map.of(ErrorKind.CLICK_TIMEOUT, 1, ErrorKind.NO_OUTCOME, 1),
               List.of());
 
@@ -67,6 +69,8 @@ public class CrawlReportTest {
       assertTrue(section.contains("reloads avoided:   3"));
       assertTrue(section.contains("pending at end:    4"));
       assertTrue(section.contains("skipped by policy: 5"));
+      assertTrue(section.contains("DEPTH: 3"));
+      assertTrue(section.contains("OUT_OF_SCOPE: 2"));
       assertTrue(section.contains("CLICK_TIMEOUT: 1"));
       assertTrue(section.contains("NO_OUTCOME: 1"));
       assertTrue(section.contains("duration wallhex:  90.250 s"));
@@ -75,10 +79,12 @@ public class CrawlReportTest {
 
     @Test
     void shouldShowUnknownZapDurationWithoutHarTimestamps() {
-      CrawlStats stats = new CrawlStats(Duration.ofSeconds(1), 0, 0, 0, 0, 0, Map.of(), List.of());
+      CrawlStats stats =
+          new CrawlStats(Duration.ofSeconds(1), 0, 0, 0, 0, 0, Map.of(), Map.of(), List.of());
 
       String section = CrawlReport.section(stats, Optional.empty());
 
+      assertTrue(section.contains("skipped by reason: none"));
       assertTrue(section.contains("failures by kind: none"));
       assertTrue(section.contains("duration zap:      unknown"));
     }

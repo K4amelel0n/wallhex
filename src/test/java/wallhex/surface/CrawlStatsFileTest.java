@@ -19,6 +19,7 @@ import wallhex.crawler.result.CrawlCounters;
 import wallhex.crawler.result.CrawlResult;
 import wallhex.crawler.result.ErrorKind;
 import wallhex.crawler.result.ExecutionError;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.crawler.task.ClickTask;
 import wallhex.crawler.task.SubmitTask;
 
@@ -44,6 +45,17 @@ public class CrawlStatsFileTest {
       assertEquals(3, stats.reloadsAvoided());
       assertEquals(4, stats.pendingAtEnd());
       assertEquals(5, stats.skippedByPolicy());
+    }
+
+    @Test
+    void shouldRoundTripSkippedByReason() throws IOException {
+      Path file = dir.resolve("crawl-stats.json");
+
+      CrawlStatsFile.write(resultWithFailures(), file);
+
+      assertEquals(
+          Map.of(SkipReason.DEPTH, 3, SkipReason.EXCLUDED_KEYWORD, 2),
+          CrawlStatsFile.read(file).skippedByReason());
     }
 
     @Test
@@ -117,7 +129,13 @@ public class CrawlStatsFileTest {
         List.of(),
         List.of(),
         new CrawlCounters(
-            7, 2, 3, 4, 5, Map.of(ErrorKind.CLICK_TIMEOUT, 1, ErrorKind.NO_OUTCOME, 1)),
+            7,
+            2,
+            3,
+            4,
+            5,
+            Map.of(SkipReason.DEPTH, 3, SkipReason.EXCLUDED_KEYWORD, 2),
+            Map.of(ErrorKind.CLICK_TIMEOUT, 1, ErrorKind.NO_OUTCOME, 1)),
         List.of(
             new ExecutionError(click, ErrorKind.CLICK_TIMEOUT, "click timed out"),
             new ExecutionError(submit, ErrorKind.NO_OUTCOME, "executor reported no outcome")),

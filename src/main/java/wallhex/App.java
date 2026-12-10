@@ -101,6 +101,7 @@ public class App {
         "Found but not visited: pendingAtEnd={}, skippedByPolicy={}",
         result.counters().pendingAtEnd(),
         result.counters().skippedByPolicy());
+    log.info("Skipped by reason: {}", new TreeMap<>(result.counters().skippedByReason()));
 
     log.info("Forms captured: {}", result.forms().size());
     log.info("Forms captured on page loads: {}", result.pageForms().size());

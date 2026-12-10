@@ -3,6 +3,7 @@ package wallhex.crawler.scheduling;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.crawler.task.ClickTask;
 import wallhex.crawler.task.CrawlTask;
@@ -17,23 +18,31 @@ public class CrawlingPolicy {
   }
 
   public boolean canSchedule(CrawlTask task) {
+    return skipReason(task).isEmpty();
+  }
+
+  public Optional<SkipReason> skipReason(CrawlTask task) {
     return switch (task) {
-      case ClickTask click -> canScheduleClick(click);
-      case SubmitTask submit -> canScheduleSubmit(submit);
+      case ClickTask click -> skipReasonOfClick(click);
+      case SubmitTask submit -> skipReasonOfSubmit(submit);
     };
   }
 
-  private boolean canScheduleSubmit(SubmitTask task) {
+  private Optional<SkipReason> skipReasonOfSubmit(SubmitTask task) {
     if (task.depth() > config.maxDepth()) {
-      return false;
+      return Optional.of(SkipReason.DEPTH);
     }
     String action = task.form().action();
     if (!isInScope(action)) {
-      return false;
+      return Optional.of(SkipReason.OUT_OF_SCOPE);
     }
     String submitText = task.form().submit() == null ? "" : task.form().submit().text();
     String text = (submitText + " " + pathOf(action)).toLowerCase(Locale.ROOT);
-    return config.excludedKeywords().stream().noneMatch(text::contains);
+    return hasExcludedKeyword(text) ? Optional.of(SkipReason.EXCLUDED_KEYWORD) : Optional.empty();
+  }
+
+  private boolean hasExcludedKeyword(String lowerCaseText) {
+    return config.excludedKeywords().stream().anyMatch(lowerCaseText::contains);
   }
 
   private static String pathOf(String url) {
@@ -45,15 +54,15 @@ public class CrawlingPolicy {
     }
   }
 
-  private boolean canScheduleClick(ClickTask task) {
+  private Optional<SkipReason> skipReasonOfClick(ClickTask task) {
     if (task.depth() > config.maxDepth()) {
-      return false;
+      return Optional.of(SkipReason.DEPTH);
     }
     if (!isHrefInScope(task.action().href())) {
-      return false;
+      return Optional.of(SkipReason.OUT_OF_SCOPE);
     }
     String text = task.action().expectedText().toLowerCase(Locale.ROOT);
-    return config.excludedKeywords().stream().noneMatch(text::contains);
+    return hasExcludedKeyword(text) ? Optional.of(SkipReason.EXCLUDED_KEYWORD) : Optional.empty();
   }
 
   private boolean isHrefInScope(String href) {
