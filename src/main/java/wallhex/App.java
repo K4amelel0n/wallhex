@@ -3,6 +3,7 @@ package wallhex;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -94,6 +95,7 @@ public class App {
         result.counters().executedTasks(),
         result.counters().failedTasks(),
         result.counters().reloadsAvoided());
+    log.info("Failures by kind: {}", new TreeMap<>(result.counters().failuresByKind()));
     log.info(
         "Found but not visited: pendingAtEnd={}, skippedByPolicy={}",
         result.counters().pendingAtEnd(),

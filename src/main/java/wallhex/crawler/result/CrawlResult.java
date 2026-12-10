@@ -13,7 +13,8 @@ public record CrawlResult(
     List<PageRequest> pageRequests,
     List<TaskForm> forms,
     List<PageForm> pageForms,
-    CrawlCounters counters) {
+    CrawlCounters counters,
+    List<ExecutionError> failures) {
 
   public CrawlResult {
     if (graph == null) {
@@ -26,5 +27,6 @@ public record CrawlResult(
     pageRequests = List.copyOf(pageRequests);
     forms = List.copyOf(forms);
     pageForms = List.copyOf(pageForms);
+    failures = List.copyOf(failures);
   }
 }
