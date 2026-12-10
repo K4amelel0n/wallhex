@@ -25,9 +25,9 @@ Every command takes `TARGET` (`juice-shop` by default, or `dvwa`), for example `
 | --- | --- |
 | `make eval-up` | Starts the target, waits until it answers (up to 2 minutes) and prepares it (DVWA: creates the database) |
 | `make eval-down` | Stops and removes the containers |
-| `make crawl` | Starts the target, crawls it with Wallhex, writes `evaluation/results/<target>/wallhex-requests.json`, then stops it |
+| `make crawl` | Starts the target, crawls it with Wallhex, writes `evaluation/results/<target>/wallhex-requests.json` and `crawl-stats.json` (counters, failure causes, duration), then stops it |
 | `make zap` | Starts the target, runs the ZAP Client Spider against it (up to 10 minutes) and writes `evaluation/zap/<target>/client-spider.har` and `sites-tree.yaml` |
-| `make compare` | Compares the two result files and writes `evaluation/results/<target>/comparison.txt` |
+| `make compare` | Compares the two result files and writes `evaluation/results/<target>/comparison.txt`, including a "Crawl" section from `crawl-stats.json` |
 | `make eval` | Runs `crawl`, `zap` and `compare` one after another |
 
 | Target | URL | Notes |

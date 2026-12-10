@@ -139,7 +139,8 @@ public class CrawlerEngine {
               queue.pendingCount(),
               skippedByPolicy,
               failuresByKind),
-          failures);
+          failures,
+          elapsed);
     }
   }
 

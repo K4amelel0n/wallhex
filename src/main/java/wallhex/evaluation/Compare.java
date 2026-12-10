@@ -4,6 +4,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
+import wallhex.surface.CrawlStats;
+import wallhex.surface.CrawlStatsFile;
 
 public final class Compare {
 
@@ -29,13 +33,31 @@ public final class Compare {
     String budgets = EndpointTimeline.budgetTable("wallhex", wallhexTimeline, "zap", zapTimeline);
     Path curveFile = reportFile.resolveSibling(CURVE_FILE_NAME);
 
+    String crawlSection = crawlSection(requestsFile, harFile);
+
     System.out.println(comparison.summary("wallhex", "zap"));
     System.out.println(budgets);
-    writeReport(reportFile, budgets + "\n" + comparison.report("wallhex", "zap"));
+    System.out.println(crawlSection);
+    writeReport(
+        reportFile, budgets + "\n" + crawlSection + "\n" + comparison.report("wallhex", "zap"));
     writeReport(
         curveFile, EndpointTimeline.curveCsv("wallhex", wallhexTimeline, "zap", zapTimeline));
     System.out.println("Report saved to " + reportFile);
     System.out.println("Curve saved to " + curveFile);
+  }
+
+  private static String crawlSection(Path requestsFile, Path harFile) {
+    Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
+    if (!Files.exists(statsFile)) {
+      return CrawlReport.SKIPPED_LINE + "\n";
+    }
+    try {
+      CrawlStats stats = CrawlStatsFile.read(statsFile);
+      Optional<Duration> zapDuration = CrawlReport.durationOf(HarReader.read(harFile));
+      return CrawlReport.section(stats, zapDuration);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static void writeReport(Path file, String report) {
