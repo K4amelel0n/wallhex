@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 
 public record RequestExclusions(List<String> pathKeywords, Set<String> methods) {
 

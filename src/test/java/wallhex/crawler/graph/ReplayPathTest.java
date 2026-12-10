@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.browser.ElementTarget;
 
 class ReplayPathTest {
 

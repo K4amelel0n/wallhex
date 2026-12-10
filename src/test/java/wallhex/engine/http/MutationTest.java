@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Location;
 

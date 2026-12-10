@@ -1,11 +1,11 @@
 package wallhex.crawler.event;
 
 import java.util.List;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CrawlTask;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.ExecutionError;
-import wallhex.crawler.model.FormTarget;
+import wallhex.crawler.browser.ElementTarget;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.form.FormTarget;
+import wallhex.crawler.result.ExecutionError;
+import wallhex.crawler.task.CrawlTask;
 
 public sealed interface CrawlEvent {
 

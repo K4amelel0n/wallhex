@@ -11,8 +11,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CapturedResponse;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.CapturedResponse;
 
 public class HarReaderTest {
 

@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.StringJoiner;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CapturedResponse;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.CapturedResponse;
 
 public final class HarReader {
 

@@ -2,7 +2,7 @@ package wallhex.surface;
 
 import java.util.ArrayList;
 import java.util.List;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 
 public record FilteredRequests(
     List<CapturedRequest> testable,

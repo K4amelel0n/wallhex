@@ -15,16 +15,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
-import wallhex.crawler.model.ActionResult;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.BrowserObservation;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.ClickEffect;
-import wallhex.crawler.model.ClickOutcome;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.FormField;
-import wallhex.crawler.model.FormTarget;
-import wallhex.crawler.model.SubmitControl;
+import wallhex.crawler.capture.ActionResult;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.ClickEffect;
+import wallhex.crawler.capture.ClickOutcome;
+import wallhex.crawler.config.BrowserConfig;
+import wallhex.crawler.form.FormField;
+import wallhex.crawler.form.FormTarget;
+import wallhex.crawler.form.SubmitControl;
 import wallhex.crawler.util.UrlNormalizer;
 
 public class PlaywrightBrowser implements AutoCloseable {

@@ -10,8 +10,8 @@ import wallhex.config.ConfigFile;
 import wallhex.config.WallhexConfig;
 import wallhex.crawler.browser.PlaywrightBrowser;
 import wallhex.crawler.engine.CrawlerEngine;
-import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.policy.CrawlingPolicy;
+import wallhex.crawler.result.CrawlResult;
+import wallhex.crawler.scheduling.CrawlingPolicy;
 import wallhex.crawler.worker.CrawlerWorker;
 import wallhex.surface.RequestsFile;
 

@@ -12,13 +12,13 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.crawler.config.CrawlingConfig;
 import wallhex.crawler.graph.ReplayPath;
-import wallhex.crawler.model.ClickTask;
-import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.model.CrawlingConfig;
-import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.SubmitTask;
-import wallhex.crawler.policy.CrawlingPolicy;
+import wallhex.crawler.result.CrawlResult;
+import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.scheduling.CrawlingPolicy;
+import wallhex.crawler.task.ClickTask;
+import wallhex.crawler.task.SubmitTask;
 
 class CrawlerEngineTest {
 

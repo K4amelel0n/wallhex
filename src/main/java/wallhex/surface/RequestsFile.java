@@ -6,10 +6,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import tools.jackson.databind.json.JsonMapper;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.model.PageRequest;
-import wallhex.crawler.model.TaskRequest;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.PageRequest;
+import wallhex.crawler.capture.TaskRequest;
+import wallhex.crawler.result.CrawlResult;
 
 public final class RequestsFile {
 

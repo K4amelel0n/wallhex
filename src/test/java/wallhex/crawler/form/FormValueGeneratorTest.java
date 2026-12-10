@@ -10,9 +10,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import wallhex.crawler.model.FieldConstraints;
-import wallhex.crawler.model.FormField;
-import wallhex.crawler.model.FormTarget;
 
 class FormValueGeneratorTest {
 

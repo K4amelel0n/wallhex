@@ -19,18 +19,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.crawler.browser.BrowserObservation;
+import wallhex.crawler.browser.ElementTarget;
 import wallhex.crawler.browser.PlaywrightBrowser;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.event.CrawlEvent;
+import wallhex.crawler.form.FormTarget;
 import wallhex.crawler.graph.ReplayPath;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.BrowserObservation;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.ClickTask;
-import wallhex.crawler.model.CrawlTask;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.ErrorKind;
-import wallhex.crawler.model.FormTarget;
-import wallhex.crawler.model.SubmitTask;
+import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.task.ClickTask;
+import wallhex.crawler.task.CrawlTask;
+import wallhex.crawler.task.SubmitTask;
 
 class CrawlerWorkerTest {
 

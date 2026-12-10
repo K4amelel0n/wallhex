@@ -15,15 +15,15 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import wallhex.crawler.browser.ElementTarget;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.CapturedResponse;
+import wallhex.crawler.capture.PageRequest;
+import wallhex.crawler.capture.TaskRequest;
 import wallhex.crawler.graph.ClientGraph;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CapturedResponse;
-import wallhex.crawler.model.ClickTask;
-import wallhex.crawler.model.CrawlCounters;
-import wallhex.crawler.model.CrawlResult;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.PageRequest;
-import wallhex.crawler.model.TaskRequest;
+import wallhex.crawler.result.CrawlCounters;
+import wallhex.crawler.result.CrawlResult;
+import wallhex.crawler.task.ClickTask;
 
 public class RequestsFileTest {
 
