@@ -6,7 +6,9 @@ import com.microsoft.playwright.Request;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.Timing;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,13 +27,14 @@ class NetworkMonitor {
 
   private final List<String> ignoredResourceTypes = List.of("websocket", "eventsource");
   private final Set<Request> requests = new HashSet<>();
-  private final List<Request> requestsBuffer = new ArrayList<>();
+  private final List<SeenRequest> requestsBuffer = new ArrayList<>();
   private long lastActivityNanos = System.nanoTime();
 
   private final long stepMs;
   private final long quietMs;
   private final long capMs;
   private final Set<String> waitHosts;
+  private final Clock clock;
 
   public NetworkMonitor(Duration cap, Set<String> waitHosts) {
     this(50, 500, cap.toMillis(), waitHosts);
@@ -42,6 +45,11 @@ class NetworkMonitor {
   }
 
   public NetworkMonitor(long stepMs, long quietMs, long capMs, Set<String> waitHosts) {
+    this(stepMs, quietMs, capMs, waitHosts, Clock.systemUTC());
+  }
+
+  public NetworkMonitor(long stepMs, long quietMs, long capMs, Set<String> waitHosts, Clock clock) {
+    this.clock = clock;
     this.waitHosts = waitHosts;
     this.stepMs = stepMs;
     this.quietMs = quietMs;
@@ -105,7 +113,7 @@ class NetworkMonitor {
     if (ignoredResourceTypes.contains(request.resourceType())) {
       return;
     }
-    requestsBuffer.add(request);
+    requestsBuffer.add(new SeenRequest(request, clock.instant()));
     if (countsForWait(request)) {
       requests.add(request);
       lastActivityNanos = System.nanoTime();
@@ -138,15 +146,19 @@ class NetworkMonitor {
     }
   }
 
-  private static CapturedRequest toCapturedRequest(Request request) {
+  private static CapturedRequest toCapturedRequest(SeenRequest seen) {
+    Request request = seen.request();
     return new CapturedRequest(
         request.url(),
         request.method(),
         request.postData(),
         request.resourceType(),
         headersOf(request),
-        responseOf(request));
+        responseOf(request),
+        seen.startedAt());
   }
+
+  private record SeenRequest(Request request, Instant startedAt) {}
 
   private static CapturedResponse responseOf(Request request) {
     Response response = request.existingResponse();
