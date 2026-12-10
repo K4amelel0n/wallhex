@@ -53,6 +53,13 @@ public class RuleRegistryTest {
     }
 
     @Test
+    void shouldRejectNonPublicClass() {
+      assertThatThrownBy(() -> registryOf(new NonPublicClassRule()))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("must be a public class");
+    }
+
+    @Test
     void shouldRejectRuleWithoutVuln() {
       assertThatThrownBy(() -> registryOf(new NoVulnRule()))
           .isInstanceOf(IllegalStateException.class)
@@ -125,7 +132,7 @@ public class RuleRegistryTest {
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class ValidRule extends Rule {
+  public static class ValidRule extends Rule {
     @Passive
     public void passiveCheck(Sample sample) {}
 
@@ -137,37 +144,43 @@ public class RuleRegistryTest {
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class OnlyRequestRule extends Rule {
+  public static class OnlyRequestRule extends Rule {
     @Request
     public void requestCheck(Sample sample) {}
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class WrongSignatureRule extends Rule {
+  public static class WrongSignatureRule extends Rule {
     @Param
     public void paramCheck(Sample sample) {}
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class NonPublicMethodRule extends Rule {
+  public static class NonPublicMethodRule extends Rule {
     @Passive
     void passiveCheck(Sample sample) {}
   }
 
-  static class NoVulnRule extends Rule {
+  @Vuln(VulnType.SQL_INJECTION)
+  static class NonPublicClassRule extends Rule {
+    @Passive
+    public void passiveCheck(Sample sample) {}
+  }
+
+  public static class NoVulnRule extends Rule {
     @Passive
     public void passiveCheck(Sample sample) {}
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class TwoPhasesRule extends Rule {
+  public static class TwoPhasesRule extends Rule {
     @Passive
     @Request
     public void check(Sample sample) {}
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class HelperMethodRule extends Rule {
+  public static class HelperMethodRule extends Rule {
     @Passive
     public void passiveCheck(Sample sample) {}
 
@@ -175,7 +188,7 @@ public class RuleRegistryTest {
   }
 
   @Vuln(VulnType.SQL_INJECTION)
-  static class UnorderedRule extends Rule {
+  public static class UnorderedRule extends Rule {
     @Passive
     public void c(Sample sample) {}
 
@@ -187,7 +200,7 @@ public class RuleRegistryTest {
   }
 
   @Vuln(VulnType.REFLECTED_XSS)
-  static class ReportingRule extends Rule {
+  public static class ReportingRule extends Rule {
     void run() {
       Exchange exchange =
           new Exchange(

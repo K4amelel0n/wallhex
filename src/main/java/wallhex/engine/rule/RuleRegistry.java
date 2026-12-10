@@ -21,6 +21,7 @@ public class RuleRegistry {
   public RuleRegistry(List<Rule> rules, Http http, Reporter reporter) {
     for (Rule rule : rules) {
       shouldHaveVulnAnnotation(rule);
+      shouldBePublicClass(rule);
       rule.bind(http, reporter);
 
       List<Method> sortedMethods =
@@ -64,6 +65,12 @@ public class RuleRegistry {
   private void shouldHaveVulnAnnotation(Rule rule) {
     if (!rule.getClass().isAnnotationPresent(Vuln.class)) {
       throw new IllegalStateException(rule.getClass().getName() + " has no @Vuln");
+    }
+  }
+
+  private void shouldBePublicClass(Rule rule) {
+    if (!Modifier.isPublic(rule.getClass().getModifiers())) {
+      throw new IllegalStateException(rule.getClass().getName() + " must be a public class");
     }
   }
 
