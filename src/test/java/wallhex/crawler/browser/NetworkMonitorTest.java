@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CapturedResponse;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.CapturedResponse;
 
 public class NetworkMonitorTest {
 

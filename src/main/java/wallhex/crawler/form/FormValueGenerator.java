@@ -5,8 +5,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import wallhex.crawler.model.FormField;
-import wallhex.crawler.model.FormTarget;
 
 public final class FormValueGenerator {
 

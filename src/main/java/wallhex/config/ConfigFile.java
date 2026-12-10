@@ -13,8 +13,8 @@ import java.util.Set;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.CrawlingConfig;
+import wallhex.crawler.config.BrowserConfig;
+import wallhex.crawler.config.CrawlingConfig;
 
 public final class ConfigFile {
 

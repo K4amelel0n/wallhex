@@ -13,7 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.model.InsertionPoint;
 
 final class MutationApplier {

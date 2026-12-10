@@ -2,7 +2,7 @@ package wallhex.engine.model;
 
 import java.util.Locale;
 import java.util.Objects;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.surface.PathNormalizer;
 
 public record EndpointKey(String method, String path) {

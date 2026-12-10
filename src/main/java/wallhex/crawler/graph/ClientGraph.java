@@ -8,7 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import wallhex.crawler.model.ElementTarget;
+import wallhex.crawler.browser.ElementTarget;
 import wallhex.crawler.util.UrlNormalizer;
 
 public class ClientGraph {

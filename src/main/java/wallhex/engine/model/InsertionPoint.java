@@ -1,7 +1,7 @@
 package wallhex.engine.model;
 
 import java.util.Objects;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 
 public record InsertionPoint(
     CapturedRequest request, Location location, String name, String originalValue) {

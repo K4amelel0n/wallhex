@@ -37,14 +37,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.ClickEffect;
+import wallhex.crawler.capture.ClickOutcome;
+import wallhex.crawler.config.BrowserConfig;
+import wallhex.crawler.form.FormTarget;
 import wallhex.crawler.form.FormValueGenerator;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.BrowserObservation;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.ClickEffect;
-import wallhex.crawler.model.ClickOutcome;
-import wallhex.crawler.model.ElementTarget;
-import wallhex.crawler.model.FormTarget;
 
 public class PlaywrightBrowserTest {
 

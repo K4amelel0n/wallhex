@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import wallhex.crawler.model.BrowserConfig;
-import wallhex.crawler.model.CrawlingConfig;
+import wallhex.crawler.config.BrowserConfig;
+import wallhex.crawler.config.CrawlingConfig;
 
 class ConfigFileTest {
 

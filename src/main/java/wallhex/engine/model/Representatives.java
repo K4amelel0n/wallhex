@@ -3,7 +3,7 @@ package wallhex.engine.model;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 
 public record Representatives(
     List<CapturedRequest> requests, List<InsertionPoint> insertionPoints) {

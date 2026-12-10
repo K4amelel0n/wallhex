@@ -16,8 +16,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import wallhex.crawler.model.CapturedRequest;
-import wallhex.crawler.model.CapturedResponse;
+import wallhex.crawler.capture.CapturedRequest;
+import wallhex.crawler.capture.CapturedResponse;
 
 class NetworkMonitor {
 
