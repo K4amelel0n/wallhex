@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
+import wallhex.engine.config.EngineConfig;
 
 class ConfigFileTest {
 
@@ -151,6 +152,203 @@ class ConfigFileTest {
   }
 
   @Nested
+  class Engine {
+
+    @Test
+    void shouldReadEveryField() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              stages: [test]
+              engine:
+                requestsFile: in/requests.json
+                findingsFile: out/findings.json
+                excludedPathKeywords: [logout, reset]
+                excludedMethods: [DELETE, PUT]
+              """);
+
+      EngineConfig engine = ConfigFile.load(file).engine();
+
+      assertThat(engine)
+          .isEqualTo(
+              new EngineConfig(
+                  Path.of("in/requests.json"),
+                  Path.of("out/findings.json"),
+                  List.of("logout", "reset"),
+                  Set.of("DELETE", "PUT")));
+    }
+
+    @Test
+    void shouldFallBackToDefaultsWhenSectionIsMissing() throws IOException {
+      Path file = write("target:\n  url: http://app.test\n");
+
+      EngineConfig engine = ConfigFile.load(file).engine();
+
+      assertThat(engine).isEqualTo(EngineConfig.defaults());
+    }
+
+    @Test
+    void shouldCrawlWhenRequestsFileIsMissing() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              engine:
+                findingsFile: out/findings.json
+              """);
+
+      EngineConfig engine = ConfigFile.load(file).engine();
+
+      assertThat(engine.requestsFile()).isNull();
+      assertThat(engine.findingsFile()).isEqualTo(Path.of("out/findings.json"));
+    }
+
+    @Test
+    void shouldAcceptEmptyExclusions() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              engine:
+                excludedPathKeywords: []
+                excludedMethods: []
+              """);
+
+      EngineConfig engine = ConfigFile.load(file).engine();
+
+      assertThat(engine.excludedPathKeywords()).isEmpty();
+      assertThat(engine.excludedMethods()).isEmpty();
+    }
+
+    @Test
+    void shouldKeepOutputRequestsFileSeparateFromEngineInput() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              stages: [test]
+              output:
+                requestsFile: out/crawled.json
+              engine:
+                requestsFile: in/saved.json
+              """);
+
+      WallhexConfig config = ConfigFile.load(file);
+
+      assertThat(config.requestsFile()).isEqualTo(Path.of("out/crawled.json"));
+      assertThat(config.engine().requestsFile()).isEqualTo(Path.of("in/saved.json"));
+    }
+
+    @Test
+    void shouldRejectBlankExcludedMethod() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              engine:
+                excludedMethods: [" "]
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("excludedMethods must not contain blank entries");
+    }
+
+    @Test
+    void shouldRejectUnknownKey() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              engine:
+                requestBudget: 100
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("requestBudget");
+    }
+  }
+
+  @Nested
+  class Stages {
+
+    private WallhexConfig load(String stagesAndEngine) throws IOException {
+      return ConfigFile.load(write("target:\n  url: http://app.test\n" + stagesAndEngine));
+    }
+
+    @Test
+    void shouldRunCrawlAndTestByDefault() throws IOException {
+      WallhexConfig config = load("");
+
+      assertThat(config.stages()).containsExactlyInAnyOrder(Stage.CRAWL, Stage.TEST);
+      assertThat(config.runs(Stage.CRAWL)).isTrue();
+      assertThat(config.runs(Stage.TEST)).isTrue();
+    }
+
+    @Test
+    void shouldRunOnlyCrawl() throws IOException {
+      WallhexConfig config = load("stages: [crawl]\n");
+
+      assertThat(config.runs(Stage.CRAWL)).isTrue();
+      assertThat(config.runs(Stage.TEST)).isFalse();
+    }
+
+    @Test
+    void shouldRunOnlyTestFromRequestsFile() throws IOException {
+      WallhexConfig config = load("stages: [test]\nengine:\n  requestsFile: in/requests.json\n");
+
+      assertThat(config.runs(Stage.CRAWL)).isFalse();
+      assertThat(config.runs(Stage.TEST)).isTrue();
+      assertThat(config.engine().requestsFile()).isEqualTo(Path.of("in/requests.json"));
+    }
+
+    @Test
+    void shouldIgnoreCaseAndDuplicates() throws IOException {
+      WallhexConfig config = load("stages: [Crawl, CRAWL, test]\n");
+
+      assertThat(config.stages()).containsExactlyInAnyOrder(Stage.CRAWL, Stage.TEST);
+    }
+
+    @Test
+    void shouldRejectUnknownStage() throws IOException {
+      assertThatThrownBy(() -> load("stages: [scan]\n"))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("unknown stage 'scan'")
+          .hasMessageContaining("crawl, test");
+    }
+
+    @Test
+    void shouldRejectEmptyStages() {
+      assertThatThrownBy(() -> load("stages: []\n"))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("stages must not be empty");
+    }
+
+    @Test
+    void shouldRequireRequestsFileForTestOnly() {
+      assertThatThrownBy(() -> load("stages: [test]\n"))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("engine.requestsFile is required");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"[crawl]", "[crawl, test]"})
+    void shouldRejectRequestsFileWhenCrawling(String stages) {
+      assertThatThrownBy(() -> load("stages: " + stages + "\nengine:\n  requestsFile: in.json\n"))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("engine.requestsFile cannot be used");
+    }
+  }
+
+  @Nested
   class TargetFiles {
 
     @ParameterizedTest(name = "{0}")
@@ -160,6 +358,32 @@ class ConfigFileTest {
 
       assertThat(config.requestsFile())
           .isEqualTo(Path.of("evaluation/results", target, "wallhex-requests.json"));
+      assertThat(config.engine().findingsFile())
+          .isEqualTo(Path.of("evaluation/results", target, "findings.json"));
+      assertThat(config.engine().requestsFile()).isNull();
+      assertThat(config.stages()).containsExactlyInAnyOrder(Stage.CRAWL, Stage.TEST);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"juice-shop", "dvwa"})
+    void shouldCrawlOnlyInCrawlFile(String target) {
+      WallhexConfig config = ConfigFile.load(Path.of("evaluation/targets", target + "-crawl.yaml"));
+
+      assertThat(config.stages()).containsExactly(Stage.CRAWL);
+      assertThat(config.requestsFile())
+          .isEqualTo(Path.of("evaluation/results", target, "wallhex-requests.json"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"juice-shop", "dvwa"})
+    void shouldTestOnlyFromCrawledRequestsInTestFile(String target) {
+      WallhexConfig config = ConfigFile.load(Path.of("evaluation/targets", target + "-test.yaml"));
+
+      assertThat(config.stages()).containsExactly(Stage.TEST);
+      assertThat(config.engine().requestsFile())
+          .isEqualTo(Path.of("evaluation/results", target, "wallhex-requests.json"));
+      assertThat(config.engine().findingsFile())
+          .isEqualTo(Path.of("evaluation/results", target, "findings.json"));
     }
 
     @Test

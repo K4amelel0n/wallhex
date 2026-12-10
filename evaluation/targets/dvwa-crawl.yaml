@@ -1,0 +1,19 @@
+# Wallhex config for DVWA: crawl only (make crawl TARGET=dvwa).
+# Same crawl settings as dvwa.yaml; the tests do not run.
+
+target:
+  url: http://localhost:4280
+
+stages: [crawl]
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT10M
+
+browser:
+  clickTimeout: PT2S
+  overlayDismissSelectors: []
+
+output:
+  requestsFile: evaluation/results/dvwa/wallhex-requests.json

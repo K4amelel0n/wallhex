@@ -6,6 +6,9 @@ target:
   # Matches JUICE_SHOP_PORT in the Makefile (default 3001).
   url: http://localhost:3001
 
+# crawl then test; juice-shop-crawl.yaml and juice-shop-test.yaml run one stage each.
+stages: [crawl, test]
+
 crawling:
   maxDepth: 5
   maxStates: 200
@@ -19,3 +22,7 @@ browser:
 
 output:
   requestsFile: evaluation/results/juice-shop/wallhex-requests.json
+
+engine:
+  # requestsFile left out: it is only for test-only runs (juice-shop-test.yaml).
+  findingsFile: evaluation/results/juice-shop/findings.json

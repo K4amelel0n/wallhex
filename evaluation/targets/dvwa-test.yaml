@@ -1,0 +1,11 @@
+# Wallhex config for DVWA: tests only, from the requests of an earlier crawl (make retest TARGET=dvwa).
+# No browser is started.
+
+target:
+  url: http://localhost:4280
+
+stages: [test]
+
+engine:
+  requestsFile: evaluation/results/dvwa/wallhex-requests.json
+  findingsFile: evaluation/results/dvwa/findings.json

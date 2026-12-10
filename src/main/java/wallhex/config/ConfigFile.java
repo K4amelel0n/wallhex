@@ -8,13 +8,16 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
+import wallhex.engine.config.EngineConfig;
 
 public final class ConfigFile {
 
@@ -23,7 +26,13 @@ public final class ConfigFile {
   private static final YAMLMapper MAPPER =
       YAMLMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
-  record FileContent(Target target, Crawling crawling, Browser browser, Output output) {}
+  record FileContent(
+      Target target,
+      List<String> stages,
+      Crawling crawling,
+      Browser browser,
+      Output output,
+      Engine engine) {}
 
   record Target(String url) {}
 
@@ -42,6 +51,12 @@ public final class ConfigFile {
 
   record Output(Path requestsFile) {}
 
+  record Engine(
+      Path requestsFile,
+      Path findingsFile,
+      List<String> excludedPathKeywords,
+      Set<String> excludedMethods) {}
+
   private ConfigFile() {}
 
   public static WallhexConfig load(Path file) {
@@ -56,7 +71,7 @@ public final class ConfigFile {
   private static FileContent read(Path file) {
     try {
       FileContent content = MAPPER.readValue(Files.readString(file), FileContent.class);
-      return requireNonNullElse(content, new FileContent(null, null, null, null));
+      return requireNonNullElse(content, new FileContent(null, null, null, null, null, null));
     } catch (NoSuchFileException e) {
       throw new ConfigException("Config file not found: " + file, e);
     } catch (IOException e) {
@@ -81,6 +96,13 @@ public final class ConfigFile {
       throw new IllegalArgumentException("target.url is required");
     }
     String url = target.url();
+
+    Set<Stage> stages =
+        content.stages() == null
+            ? EnumSet.allOf(Stage.class)
+            : content.stages().stream()
+                .map(Stage::parse)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Stage.class)));
 
     Crawling crawling =
         requireNonNullElse(content.crawling(), new Crawling(null, null, null, null, null));
@@ -107,6 +129,16 @@ public final class ConfigFile {
     Output output = requireNonNullElse(content.output(), new Output(null));
     Path requestsFile = requireNonNullElse(output.requestsFile(), DEFAULT_REQUESTS_FILE);
 
-    return new WallhexConfig(url, crawlingConfig, browserConfig, requestsFile);
+    Engine engine = requireNonNullElse(content.engine(), new Engine(null, null, null, null));
+    EngineConfig engineConfig =
+        new EngineConfig(
+            engine.requestsFile(),
+            requireNonNullElse(engine.findingsFile(), EngineConfig.DEFAULT_FINDINGS_FILE),
+            requireNonNullElse(
+                engine.excludedPathKeywords(), EngineConfig.DEFAULT_EXCLUDED_PATH_KEYWORDS),
+            requireNonNullElse(engine.excludedMethods(), EngineConfig.DEFAULT_EXCLUDED_METHODS));
+
+    return new WallhexConfig(
+        url, stages, crawlingConfig, browserConfig, requestsFile, engineConfig);
   }
 }

@@ -6,6 +6,9 @@ target:
   # Matches DVWA_PORT in the Makefile (default 4280).
   url: http://localhost:4280
 
+# crawl then test; dvwa-crawl.yaml and dvwa-test.yaml run one stage each.
+stages: [crawl, test]
+
 crawling:
   maxDepth: 5
   maxStates: 200
@@ -19,3 +22,7 @@ browser:
 
 output:
   requestsFile: evaluation/results/dvwa/wallhex-requests.json
+
+engine:
+  # requestsFile left out: it is only for test-only runs (dvwa-test.yaml).
+  findingsFile: evaluation/results/dvwa/findings.json

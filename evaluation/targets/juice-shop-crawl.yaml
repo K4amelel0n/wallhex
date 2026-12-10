@@ -1,0 +1,19 @@
+# Wallhex config for OWASP Juice Shop: crawl only (make crawl TARGET=juice-shop).
+# Same crawl settings as juice-shop.yaml; the tests do not run.
+
+target:
+  url: http://localhost:3001
+
+stages: [crawl]
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT10M
+
+browser:
+  clickTimeout: PT2S
+  overlayDismissSelectors: [".cc-window .cc-dismiss", ".cc-window .cc-btn"]
+
+output:
+  requestsFile: evaluation/results/juice-shop/wallhex-requests.json
