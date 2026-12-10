@@ -34,8 +34,9 @@ public final class Http implements AutoCloseable {
     this.requestLimit = requestLimit;
   }
 
-  public Exchange send(Sample sample, Mutation mutation) throws IOException, InterruptedException {
-    CapturedRequest mutated = MutationApplier.apply(sample.request(), mutation);
+  public Exchange send(CapturedRequest request, Mutation mutation)
+      throws IOException, InterruptedException {
+    CapturedRequest mutated = MutationApplier.apply(request, mutation);
     Exchange.Request sent = toSent(mutated);
     if (requestsUsed.incrementAndGet() > requestLimit) {
       throw new RequestBudgetExceededException(requestLimit);
