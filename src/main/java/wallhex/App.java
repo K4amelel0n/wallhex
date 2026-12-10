@@ -25,6 +25,7 @@ import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
+import wallhex.engine.rules.MissingSecurityHeaders;
 import wallhex.surface.FilteredRequests;
 import wallhex.surface.RequestsFile;
 
@@ -34,7 +35,7 @@ public class App {
 
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
-  private static final List<Rule> RULES = List.of();
+  private static final List<Rule> RULES = List.of(new MissingSecurityHeaders());
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
