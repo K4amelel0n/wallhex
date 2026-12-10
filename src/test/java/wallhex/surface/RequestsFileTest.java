@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -75,6 +76,24 @@ public class RequestsFileTest {
       RequestsFile.write(resultWith(LOGIN, SCRIPT), file);
 
       assertEquals(List.of(LOGIN, SCRIPT), RequestsFile.read(file));
+    }
+
+    @Test
+    void shouldKeepStartTimeOfRequest() throws IOException {
+      Path file = dir.resolve("requests.json");
+      CapturedRequest timed =
+          new CapturedRequest(
+              "http://app.test/a",
+              "GET",
+              null,
+              "fetch",
+              Map.of(),
+              null,
+              Instant.parse("2026-12-10T12:00:01.500Z"));
+
+      RequestsFile.write(resultWith(timed, SCRIPT), file);
+
+      assertEquals(List.of(timed, SCRIPT), RequestsFile.read(file));
     }
 
     @ParameterizedTest(name = "{0}")

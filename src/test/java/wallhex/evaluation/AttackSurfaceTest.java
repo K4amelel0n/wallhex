@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +35,38 @@ public class AttackSurfaceTest {
 
       assertEquals(Set.of(new Endpoint("GET", "/rest/search")), surface.endpoints());
       assertEquals(Set.of(new Endpoint("GET", "/main.js")), surface.staticEndpoints());
+    }
+
+    @Test
+    void shouldKeepEarliestTimeOfEndpoint() {
+      Instant early = Instant.parse("2026-12-10T12:00:00Z");
+      AttackSurface surface =
+          AttackSurface.fromRequests(
+              List.of(
+                  answeredAt("http://app.test/rest/search?q=b", early.plusSeconds(20)),
+                  answeredAt("http://app.test/rest/search?q=a", early),
+                  answeredAt("http://app.test/rest/search?q=c", early.plusSeconds(40))));
+
+      assertEquals(Map.of(new Endpoint("GET", "/rest/search"), early), surface.firstSeen());
+    }
+
+    @Test
+    void shouldLeaveEndpointWithoutTimeOutOfFirstSeen() {
+      AttackSurface surface =
+          AttackSurface.fromRequests(List.of(answered("http://app.test/rest/search", "fetch")));
+
+      assertEquals(Map.of(), surface.firstSeen());
+      assertEquals(Set.of(new Endpoint("GET", "/rest/search")), surface.endpoints());
+    }
+
+    @Test
+    void shouldNotTrackTimeOfStaticEndpoint() {
+      AttackSurface surface =
+          AttackSurface.fromRequests(
+              List.of(
+                  answeredAt("http://app.test/main.js", Instant.parse("2026-12-10T12:00:00Z"))));
+
+      assertEquals(Map.of(), surface.firstSeen());
     }
 
     @Test
@@ -97,6 +130,17 @@ public class AttackSurfaceTest {
                   new CapturedRequest("http://app.test/main.js", "GET", null, "script")));
 
       assertEquals(Set.of(), surface.excludedEndpoints());
+    }
+
+    private CapturedRequest answeredAt(String url, Instant startedAt) {
+      return new CapturedRequest(
+          url,
+          "GET",
+          null,
+          "fetch",
+          Map.of(),
+          new CapturedResponse(200, Map.of(), 1, 1),
+          startedAt);
     }
 
     private CapturedRequest answered(String url, String resourceType) {

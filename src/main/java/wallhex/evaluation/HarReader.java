@@ -3,6 +3,9 @@ package wallhex.evaluation;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,9 +41,22 @@ public final class HarReader {
               bodyOf(request.path("postData")),
               UNKNOWN_RESOURCE_TYPE,
               headersOf(request.path("headers")),
-              responseOf(entry)));
+              responseOf(entry),
+              startedAtOf(entry)));
     }
     return requests;
+  }
+
+  private static Instant startedAtOf(JsonNode entry) {
+    String text = entry.path("startedDateTime").asString("");
+    if (text.isBlank()) {
+      return null;
+    }
+    try {
+      return OffsetDateTime.parse(text).toInstant();
+    } catch (DateTimeParseException e) {
+      return null;
+    }
   }
 
   private static CapturedResponse responseOf(JsonNode entry) {

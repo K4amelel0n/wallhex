@@ -17,6 +17,11 @@ import com.microsoft.playwright.Request;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.Timing;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,13 +41,16 @@ public class NetworkMonitorTest {
   private static final long STEP_MS = 10;
   private static final long QUIET_MS = 50;
   private static final long CAP_MS = 500;
+  private static final Instant STARTED = Instant.parse("2026-12-10T12:00:00Z");
 
   private NetworkMonitor monitor;
   private Page page;
 
   @BeforeEach
   void setUp() {
-    monitor = new NetworkMonitor(STEP_MS, QUIET_MS, CAP_MS);
+    monitor =
+        new NetworkMonitor(
+            STEP_MS, QUIET_MS, CAP_MS, Set.of(), Clock.fixed(STARTED, ZoneOffset.UTC));
     page = sleepingPage();
   }
 
@@ -56,8 +64,7 @@ public class NetworkMonitorTest {
 
       List<CapturedRequest> captured = monitor.captureRequests(page, () -> startAndFinish(request));
 
-      assertEquals(
-          List.of(new CapturedRequest("http://app.test/" + type, "GET", null, type)), captured);
+      assertEquals(List.of(capturedAt("http://app.test/" + type, type, STARTED)), captured);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -227,9 +234,7 @@ public class NetworkMonitorTest {
       List<CapturedRequest> captured =
           monitor.captureRequests(finishingPage, () -> monitor.onRequest(requestB));
 
-      assertEquals(
-          List.of(new CapturedRequest("http://app.test/document", "GET", null, "document")),
-          captured);
+      assertEquals(List.of(capturedAt("http://app.test/document", "document", STARTED)), captured);
     }
 
     @Test
@@ -242,8 +247,46 @@ public class NetworkMonitorTest {
           monitor.captureRequests(page, () -> startAndFinish(requestA));
       monitor.captureRequests(page, () -> startAndFinish(requestB));
 
+      assertEquals(List.of(capturedAt("http://app.test/fetch", "fetch", STARTED)), firstResult);
+    }
+
+    @Test
+    void shouldRecordWhenEachRequestStarted() {
+
+      Instant[] now = {STARTED};
+      Clock ticking =
+          new Clock() {
+            @Override
+            public ZoneId getZone() {
+              return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+              return this;
+            }
+
+            @Override
+            public Instant instant() {
+              return now[0];
+            }
+          };
+      NetworkMonitor timed = new NetworkMonitor(STEP_MS, QUIET_MS, CAP_MS, Set.of(), ticking);
+      Request first = request("document");
+      Request second = request("fetch");
+
+      List<CapturedRequest> captured =
+          timed.captureRequests(
+              page,
+              () -> {
+                startAndFinish(first, timed);
+                now[0] = STARTED.plus(Duration.ofSeconds(5));
+                startAndFinish(second, timed);
+              });
+
       assertEquals(
-          List.of(new CapturedRequest("http://app.test/fetch", "GET", null, "fetch")), firstResult);
+          List.of(STARTED, STARTED.plusSeconds(5)),
+          captured.stream().map(CapturedRequest::startedAt).toList());
     }
 
     @Test
@@ -290,8 +333,7 @@ public class NetworkMonitorTest {
       Page latePage = pageRunningOnCall(2, () -> startAndFinish(late));
       List<CapturedRequest> captured = monitor.captureRequests(latePage, () -> {});
 
-      assertEquals(
-          List.of(new CapturedRequest("http://app.test/fetch", "GET", null, "fetch")), captured);
+      assertEquals(List.of(capturedAt("http://app.test/fetch", "fetch", STARTED)), captured);
     }
   }
 
@@ -320,8 +362,16 @@ public class NetworkMonitorTest {
   }
 
   private void startAndFinish(Request request) {
-    monitor.onRequest(request);
-    monitor.onRequestFinished(request);
+    startAndFinish(request, monitor);
+  }
+
+  private static void startAndFinish(Request request, NetworkMonitor target) {
+    target.onRequest(request);
+    target.onRequestFinished(request);
+  }
+
+  private static CapturedRequest capturedAt(String url, String type, Instant startedAt) {
+    return new CapturedRequest(url, "GET", null, type, Map.of(), null, startedAt);
   }
 
   private static long elapsedMs(Runnable action) {
