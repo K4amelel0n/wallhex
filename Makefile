@@ -30,7 +30,7 @@ EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
 	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) \
 	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
 
-.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl retest zap compare eval
+.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl retest zap zap-scan compare eval
 
 
 start:
@@ -67,6 +67,12 @@ retest: eval-up
 zap: eval-up
 	mkdir -p $(ZAP_DIR)
 	$(EVAL_COMPOSE) run --rm zap-client-spider
+	$(EVAL_COMPOSE) down
+
+zap-scan: eval-up
+	@test -f $(ZAP_HAR) || { echo "Missing $(ZAP_HAR), run: make zap TARGET=$(TARGET)"; exit 1; }
+	mkdir -p $(RESULTS_DIR)
+	$(EVAL_COMPOSE) run --rm zap-har-scan
 	$(EVAL_COMPOSE) down
 
 compare:

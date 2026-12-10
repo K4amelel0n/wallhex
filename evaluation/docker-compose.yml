@@ -35,3 +35,14 @@ services:
     volumes:
       - ./zap:/zap/wrk:rw
     command: zap.sh -cmd -autorun /zap/wrk/client-spider.yaml
+
+  zap-har-scan:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["har-scan"]
+    environment:
+      TARGET: ${TARGET:-juice-shop}
+      TARGET_URL: ${ZAP_TARGET_URL:-http://juice-shop:3000}
+    volumes:
+      - ./zap:/zap/wrk:rw
+      - ./results:/zap/results:rw
+    command: zap.sh -cmd -autorun /zap/wrk/har-scan.yaml
