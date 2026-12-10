@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.model.Sample;
 import wallhex.engine.rule.Handler;

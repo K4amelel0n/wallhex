@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import wallhex.crawler.capture.CapturedRequest;
-import wallhex.engine.model.Sample;
 
 public final class Http implements AutoCloseable {
 

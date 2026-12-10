@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
 import wallhex.engine.http.Mutation;

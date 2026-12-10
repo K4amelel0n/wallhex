@@ -3,7 +3,7 @@ package wallhex.engine;
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.List;
-import wallhex.crawler.model.CapturedRequest;
+import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.http.Http;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Representatives;

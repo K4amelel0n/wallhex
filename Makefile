@@ -19,7 +19,9 @@ EVAL_DIR := evaluation
 RESULTS_DIR := $(EVAL_DIR)/results/$(TARGET)
 ZAP_DIR := $(EVAL_DIR)/zap/$(TARGET)
 WALLHEX_CONFIG := $(EVAL_DIR)/targets/$(TARGET).yaml
-# Must match output.requestsFile in $(WALLHEX_CONFIG).
+CRAWL_CONFIG := $(EVAL_DIR)/targets/$(TARGET)-crawl.yaml
+TEST_CONFIG := $(EVAL_DIR)/targets/$(TARGET)-test.yaml
+# Must match output.requestsFile in $(WALLHEX_CONFIG) and $(CRAWL_CONFIG), and engine.requestsFile in $(TEST_CONFIG).
 WALLHEX_REQUESTS := $(RESULTS_DIR)/wallhex-requests.json
 ZAP_HAR := $(ZAP_DIR)/client-spider.har
 COMPARISON := $(RESULTS_DIR)/comparison.txt
@@ -28,7 +30,7 @@ EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
 	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) \
 	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
 
-.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl zap compare eval
+.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl retest zap compare eval
 
 
 start:
@@ -54,7 +56,12 @@ setup-dvwa:
 	sh $(EVAL_DIR)/scripts/dvwa-setup.sh $(TARGET_URL)
 
 crawl: eval-up
-	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(WALLHEX_CONFIG)"
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(CRAWL_CONFIG)"
+	$(EVAL_COMPOSE) down
+
+retest: eval-up
+	@test -f $(WALLHEX_REQUESTS) || { echo "Missing $(WALLHEX_REQUESTS), run: make crawl TARGET=$(TARGET)"; exit 1; }
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(TEST_CONFIG)"
 	$(EVAL_COMPOSE) down
 
 zap: eval-up

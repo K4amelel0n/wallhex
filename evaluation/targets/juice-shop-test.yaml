@@ -1,0 +1,11 @@
+# Wallhex config for OWASP Juice Shop: tests only, from the requests of an earlier crawl (make retest TARGET=juice-shop).
+# No browser is started.
+
+target:
+  url: http://localhost:3001
+
+stages: [test]
+
+engine:
+  requestsFile: evaluation/results/juice-shop/wallhex-requests.json
+  findingsFile: evaluation/results/juice-shop/findings.json
