@@ -20,6 +20,7 @@ import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.result.CrawlResult;
 import wallhex.crawler.result.ErrorKind;
 import wallhex.crawler.scheduling.CrawlingPolicy;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.crawler.task.ClickTask;
 import wallhex.crawler.task.SubmitTask;
 
@@ -280,6 +281,13 @@ class CrawlerEngineTest {
       var result = crawl(menuApp(), limits(2, 50));
 
       assertEquals(2, result.counters().executedTasks());
+    }
+
+    @Test
+    void shouldCountDepthSkipsForRevealedComponents() {
+      var result = crawl(menuApp(), limits(2, 50));
+
+      assertEquals(Map.of(SkipReason.DEPTH, 1), result.counters().skippedByReason());
     }
   }
 
@@ -628,6 +636,7 @@ class CrawlerEngineTest {
 
       assertEquals(0, result.counters().executedTasks());
       assertEquals(1, result.counters().skippedByPolicy());
+      assertEquals(Map.of(SkipReason.EXCLUDED_KEYWORD, 1), result.counters().skippedByReason());
     }
 
     @Test
@@ -661,6 +670,28 @@ class CrawlerEngineTest {
 
       assertEquals(2, result.counters().executedTasks());
       assertEquals(1, result.counters().reloadsAvoided());
+    }
+
+    @Test
+    void shouldCountSkipsPerReason() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "Delete", "away", "Delete all")
+              .href("home", "away", "https://evil.com/x");
+
+      var result = crawl(fake);
+
+      assertEquals(3, result.counters().skippedByPolicy());
+      assertEquals(
+          Map.of(SkipReason.EXCLUDED_KEYWORD, 2, SkipReason.OUT_OF_SCOPE, 1),
+          result.counters().skippedByReason());
+    }
+
+    @Test
+    void shouldHaveNoSkipsWhenEverythingIsScheduled() {
+      var result = crawl(new FakeTaskExecutor().page("home", "/home", "a").page("A", "/a"));
+
+      assertEquals(Map.of(), result.counters().skippedByReason());
     }
   }
 

@@ -1,10 +1,12 @@
 package wallhex.crawler.scheduling;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -34,6 +36,12 @@ class CrawlingPolicyTest {
 
   private static CrawlTask taskWithHref(String href) {
     return new ClickTask(HOME, new ElementTarget("#a", "a", "Go", href), 1);
+  }
+
+  private static SubmitTask submit(String action, String submitText, int depth) {
+    SubmitControl control = submitText == null ? null : new SubmitControl("#go", submitText);
+    var form = new FormTarget(action, "post", "", List.of(), "#f", control);
+    return new SubmitTask(HOME, form, null, depth);
   }
 
   @BeforeEach
@@ -129,12 +137,6 @@ class CrawlingPolicyTest {
 
   @Nested
   class CanScheduleSubmit {
-
-    private static SubmitTask submit(String action, String submitText, int depth) {
-      SubmitControl control = submitText == null ? null : new SubmitControl("#go", submitText);
-      var form = new FormTarget(action, "post", "", List.of(), "#f", control);
-      return new SubmitTask(HOME, form, null, depth);
-    }
 
     @Test
     void shouldAllowFormInScope() {
@@ -236,6 +238,60 @@ class CrawlingPolicyTest {
     @Test
     void shouldStopWhenDurationExceedsLimit() {
       assertTrue(policy.shouldStop(0, MAX_DURATION.plusMillis(1)));
+    }
+  }
+
+  @Nested
+  class SkipReasonOf {
+
+    @Test
+    void shouldBeEmptyForAcceptedTask() {
+      assertEquals(Optional.empty(), policy.skipReason(task("Open", 1)));
+    }
+
+    @Test
+    void shouldReportDepth() {
+      assertEquals(Optional.of(SkipReason.DEPTH), policy.skipReason(task("Open", MAX_DEPTH + 1)));
+    }
+
+    @Test
+    void shouldReportOutOfScopeHref() {
+      assertEquals(
+          Optional.of(SkipReason.OUT_OF_SCOPE),
+          policy.skipReason(taskWithHref("https://evil.com/x")));
+    }
+
+    @Test
+    void shouldReportExcludedKeyword() {
+      assertEquals(
+          Optional.of(SkipReason.EXCLUDED_KEYWORD), policy.skipReason(task("Delete item", 1)));
+    }
+
+    @Test
+    void shouldPreferDepthOverOtherReasons() {
+      assertEquals(
+          Optional.of(SkipReason.DEPTH), policy.skipReason(task("Delete item", MAX_DEPTH + 1)));
+    }
+
+    @Test
+    void shouldReportOutOfScopeFormAction() {
+      assertEquals(
+          Optional.of(SkipReason.OUT_OF_SCOPE),
+          policy.skipReason(submit("https://evil.com/search", "Search", 1)));
+    }
+
+    @Test
+    void shouldReportExcludedKeywordInFormAction() {
+      assertEquals(
+          Optional.of(SkipReason.EXCLUDED_KEYWORD),
+          policy.skipReason(submit("https://example.com/delete", "Send", 1)));
+    }
+
+    @Test
+    void shouldAgreeWithCanSchedule() {
+      CrawlTask skipped = task("Open", MAX_DEPTH + 1);
+
+      assertEquals(policy.skipReason(skipped).isEmpty(), policy.canSchedule(skipped));
     }
   }
 }
