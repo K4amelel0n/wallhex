@@ -1,0 +1,62 @@
+package wallhex.engine.rules;
+
+import java.io.IOException;
+import java.util.List;
+import wallhex.engine.finding.FindingLocation;
+import wallhex.engine.finding.Vuln;
+import wallhex.engine.finding.VulnType;
+import wallhex.engine.http.Exchange;
+import wallhex.engine.http.Mutation;
+import wallhex.engine.model.InsertionPoint;
+import wallhex.engine.model.Sample;
+import wallhex.engine.rule.Param;
+import wallhex.engine.rule.Rule;
+
+@Vuln(VulnType.SQL_INJECTION)
+public class SqlInjection extends Rule {
+
+  private static final List<String> PAYLOADS = List.of("'", "\"", "')");
+
+  private static final List<String> ERROR_SIGNATURES =
+      List.of(
+          "SQLITE_ERROR",
+          "SQLite3::",
+          "You have an error in your SQL syntax",
+          "mysqli_sql_exception",
+          "syntax error at or near",
+          "PSQLException",
+          "Unclosed quotation mark",
+          "ORA-0");
+
+  @Param
+  public void errorBased(Sample sample, InsertionPoint point)
+      throws IOException, InterruptedException {
+
+    Exchange baseline = sample.baseline();
+    for (String payload : PAYLOADS) {
+      if (checkErrorBased(payload, point, baseline)) {
+        return;
+      }
+    }
+  }
+
+  private boolean checkErrorBased(String payload, InsertionPoint point, Exchange baseline)
+      throws IOException, InterruptedException {
+    Exchange attack = http().send(point.request(), Mutation.setParam(point, payload));
+    FindingLocation location = new FindingLocation.Parameter(point.key());
+    if (isNewSqlError(attack, baseline)) {
+      report(location, attack, "SQL error after payload " + payload, 0.9);
+      return true;
+    }
+    return false;
+  }
+
+  private boolean isNewSqlError(Exchange attack, Exchange baseline) {
+    return containsSqlError(attack.response().body())
+        && !containsSqlError(baseline.response().body());
+  }
+
+  private boolean containsSqlError(String body) {
+    return ERROR_SIGNATURES.stream().anyMatch(body::contains);
+  }
+}
