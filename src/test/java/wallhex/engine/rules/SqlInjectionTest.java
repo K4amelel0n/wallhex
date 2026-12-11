@@ -1,16 +1,22 @@
 package wallhex.engine.rules;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.capture.CapturedRequest;
+import wallhex.engine.finding.Finding;
 import wallhex.engine.finding.Reporter;
+import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
 import wallhex.engine.model.InsertionPoint;
@@ -47,22 +53,113 @@ public class SqlInjectionTest {
   }
 
   @Nested
-  class Check {
+  class ErrorBased {
 
-    @Disabled
     @Test
-    void shouldReportSqlErrorAfterPayload() {}
+    void shouldReportSqlErrorAfterPayload() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]");
+      when(http.send(any(), any())).thenReturn(exchange(500, "SQLITE_ERROR: near \")\""));
 
-    @Disabled
-    @Test
-    void shouldIgnoreSignatureAlreadyInBaseline() {}
+      rule.errorBased(sample(point, baseline), point);
 
-    @Disabled
-    @Test
-    void shouldReportNothingWhenResponseUnchanged() {}
+      assertThat(reporter.findings())
+          .singleElement()
+          .satisfies(
+              finding -> {
+                assertThat(finding.type()).isEqualTo(VulnType.SQL_INJECTION);
+                assertThat(finding.confidence()).isEqualTo(0.9);
+              });
+    }
 
-    @Disabled
     @Test
-    void shouldReportOncePerParameter() {}
+    void shouldIgnoreSignatureAlreadyInBaseline() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(500, "SQLITE_ERROR: near \")\"");
+      when(http.send(any(), any())).thenReturn(exchange(500, "SQLITE_ERROR: near \")\""));
+
+      rule.errorBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldReportNothingWhenResponseUnchanged() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]");
+      when(http.send(any(), any())).thenReturn(exchange(200, "[]"));
+
+      rule.errorBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldStopAfterFirstMatchingPayload() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]");
+      when(http.send(any(), any())).thenReturn(exchange(500, "SQLITE_ERROR: near \")\""));
+
+      rule.errorBased(sample(point, baseline), point);
+
+      verify(http, times(1)).send(any(), any());
+      assertThat(reporter.findings()).hasSize(1);
+    }
+  }
+
+  @Nested
+  class BooleanBased {
+
+    @Test
+    void shouldReportWhenTrueMatchesBaselineAndFalseDoesNot() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "x".repeat(100));
+      when(http.send(any(), any())).thenReturn(exchange(200, "x".repeat(100)), exchange(200, ""));
+
+      rule.booleanBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings())
+          .singleElement()
+          .satisfies(
+              finding -> {
+                assertThat(finding.type()).isEqualTo(VulnType.SQL_INJECTION);
+                assertThat(finding.confidence()).isEqualTo(0.7);
+              });
+      verify(http, times(2)).send(any(), any());
+    }
+
+    @Test
+    void shouldReportNothingWhenBothMatchBaseline() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "x".repeat(100));
+      when(http.send(any(), any())).thenReturn(exchange(200, "x".repeat(100)));
+
+      rule.booleanBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldReportNothingWhenBothDifferFromBaseline() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "x".repeat(100));
+      when(http.send(any(), any())).thenReturn(exchange(500, ""));
+
+      rule.booleanBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldStopAfterFirstMatchingPair() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "x".repeat(100));
+      when(http.send(any(), any())).thenReturn(exchange(200, "x".repeat(100)), exchange(200, ""));
+
+      rule.booleanBased(sample(point, baseline), point);
+
+      verify(http, times(2)).send(any(), any());
+      assertThat(reporter.findings()).map(Finding::confidence).hasSize(1);
+    }
   }
 }

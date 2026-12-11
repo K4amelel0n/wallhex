@@ -28,6 +28,14 @@ public class SqlInjection extends Rule {
           "Unclosed quotation mark",
           "ORA-0");
 
+  private static final List<BooleanPair> BOOLEAN_PAIRS =
+      List.of(
+          new BooleanPair(" AND 1=1", " AND 1=2"),
+          new BooleanPair("' AND '1'='1", "' AND '1'='2"),
+          new BooleanPair("' OR '1'='1' -- ", "' OR '1'='2' -- "));
+
+  private static final double BODY_LENGTH_TOLERANCE = 0.05;
+
   @Param
   public void errorBased(Sample sample, InsertionPoint point)
       throws IOException, InterruptedException {
@@ -35,6 +43,18 @@ public class SqlInjection extends Rule {
     Exchange baseline = sample.baseline();
     for (String payload : PAYLOADS) {
       if (checkErrorBased(payload, point, baseline)) {
+        return;
+      }
+    }
+  }
+
+  @Param
+  public void booleanBased(Sample sample, InsertionPoint point)
+      throws IOException, InterruptedException {
+
+    Exchange baseline = sample.baseline();
+    for (BooleanPair pair : BOOLEAN_PAIRS) {
+      if (checkBooleanBased(pair, point, baseline)) {
         return;
       }
     }
@@ -59,4 +79,42 @@ public class SqlInjection extends Rule {
   private boolean containsSqlError(String body) {
     return ERROR_SIGNATURES.stream().anyMatch(body::contains);
   }
+
+  private boolean checkBooleanBased(BooleanPair pair, InsertionPoint point, Exchange baseline)
+      throws IOException, InterruptedException {
+    String value = point.originalValue();
+    Exchange whenTrue =
+        http().send(point.request(), Mutation.setParam(point, value + pair.whenTrue()));
+    Exchange whenFalse =
+        http().send(point.request(), Mutation.setParam(point, value + pair.whenFalse()));
+    if (similar(whenTrue, baseline) && !similar(whenFalse, baseline)) {
+      report(
+          new FindingLocation.Parameter(point.key()),
+          whenFalse,
+          "Boolean-based SQL injection with \""
+              + pair.whenTrue()
+              + "\" vs \""
+              + pair.whenFalse()
+              + "\"",
+          0.7);
+      return true;
+    }
+    return false;
+  }
+
+  private boolean similar(Exchange first, Exchange second) {
+    if (first.response().status() != second.response().status()) {
+      return false;
+    }
+    int firstLength = first.response().body().length();
+    int secondLength = second.response().body().length();
+    int longest = Math.max(firstLength, secondLength);
+    if (longest == 0) {
+      return true;
+    }
+    int difference = Math.abs(firstLength - secondLength);
+    return difference <= longest * BODY_LENGTH_TOLERANCE;
+  }
+
+  private record BooleanPair(String whenTrue, String whenFalse) {}
 }
