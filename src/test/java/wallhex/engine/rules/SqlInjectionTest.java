@@ -39,10 +39,14 @@ public class SqlInjectionTest {
   }
 
   private static Exchange exchange(int status, String body) {
+    return exchange(status, body, Duration.ofMillis(5));
+  }
+
+  private static Exchange exchange(int status, String body, Duration elapsed) {
     return new Exchange(
         new Exchange.Request("GET", URI.create(URL), Map.of(), null),
         new Exchange.Response(status, Map.of(), body),
-        Duration.ofMillis(5));
+        elapsed);
   }
 
   private static InsertionPoint queryPoint() {
@@ -181,6 +185,81 @@ public class SqlInjectionTest {
 
       verify(http, times(2)).send(any(), any());
       assertThat(reporter.findings()).map(Finding::confidence).hasSize(1);
+    }
+  }
+
+  @Nested
+  class TimeBased {
+
+    @Test
+    void shouldReportWhenDelayedPayloadIsSlowAndControlIsFast() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]", Duration.ofMillis(5));
+      when(http.send(any(), any()))
+          .thenReturn(
+              exchange(200, "[]", Duration.ofSeconds(5)),
+              exchange(200, "[]", Duration.ofMillis(5)));
+
+      rule.timeBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings())
+          .singleElement()
+          .satisfies(
+              finding -> {
+                assertThat(finding.type()).isEqualTo(VulnType.SQL_INJECTION);
+                assertThat(finding.confidence()).isEqualTo(0.8);
+              });
+      verify(http, times(2)).send(any(), any());
+    }
+
+    @Test
+    void shouldReportNothingWhenBothPayloadsAreFast() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]", Duration.ofMillis(5));
+      when(http.send(any(), any())).thenReturn(exchange(200, "[]", Duration.ofMillis(5)));
+
+      rule.timeBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldReportNothingWhenBothPayloadsAreSlow() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]", Duration.ofMillis(5));
+      when(http.send(any(), any())).thenReturn(exchange(200, "[]", Duration.ofSeconds(5)));
+
+      rule.timeBased(sample(point, baseline), point);
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldStopAfterFirstMatchingPair() throws Exception {
+      InsertionPoint point = queryPoint();
+      Exchange baseline = exchange(200, "[]", Duration.ofMillis(5));
+      when(http.send(any(), any()))
+          .thenReturn(
+              exchange(200, "[]", Duration.ofSeconds(5)),
+              exchange(200, "[]", Duration.ofMillis(5)));
+
+      rule.timeBased(sample(point, baseline), point);
+
+      verify(http, times(2)).send(any(), any());
+      assertThat(reporter.findings()).hasSize(1);
+    }
+
+    @Test
+    void shouldAppendEachPairPayloadToOriginalValue() throws Exception {
+      InsertionPoint point = queryPoint("books");
+      Exchange baseline = exchange(200, "[]", Duration.ofMillis(5));
+      when(http.send(any(), any())).thenReturn(exchange(200, "[]", Duration.ofMillis(5)));
+
+      rule.timeBased(sample(point, baseline), point);
+
+      ArgumentCaptor<Mutation> mutations = ArgumentCaptor.forClass(Mutation.class);
+      verify(http, times(8)).send(any(), mutations.capture());
+      assertThat(mutations.getAllValues().get(0).value()).startsWith("books");
     }
   }
 }

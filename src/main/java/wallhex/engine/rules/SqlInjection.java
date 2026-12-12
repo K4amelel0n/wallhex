@@ -1,6 +1,7 @@
 package wallhex.engine.rules;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import wallhex.engine.finding.FindingLocation;
 import wallhex.engine.finding.Vuln;
@@ -32,7 +33,19 @@ public class SqlInjection extends Rule {
       List.of(
           new BooleanPair(" AND 1=1", " AND 1=2"), new BooleanPair("' AND '1'='1", "' AND '1'='2"));
 
+  private static final List<TimePair> TIME_PAIRS =
+      List.of(
+          new TimePair("MySQL", "' AND SLEEP(5)-- ", "' AND SLEEP(0)-- "),
+          new TimePair("PostgreSQL", "'; SELECT pg_sleep(5)-- ", "'; SELECT pg_sleep(0)-- "),
+          new TimePair("MSSQL", "'; WAITFOR DELAY '0:0:5'-- ", "'; WAITFOR DELAY '0:0:0'-- "),
+          new TimePair(
+              "SQLite",
+              "' AND LIKE('A',HEX(RANDOMBLOB(500000000)))-- ",
+              "' AND LIKE('A',HEX(RANDOMBLOB(0)))-- "));
+
   private static final double BODY_LENGTH_TOLERANCE = 0.05;
+
+  private static final Duration TIME_DELAY_THRESHOLD = Duration.ofSeconds(4);
 
   @Param
   public void errorBased(Sample sample, InsertionPoint point)
@@ -101,6 +114,40 @@ public class SqlInjection extends Rule {
     return false;
   }
 
+  @Param
+  public void timeBased(Sample sample, InsertionPoint point)
+      throws IOException, InterruptedException {
+
+    Exchange baseline = sample.baseline();
+    for (TimePair pair : TIME_PAIRS) {
+      if (checkTimeBased(pair, point, baseline)) {
+        return;
+      }
+    }
+  }
+
+  private boolean checkTimeBased(TimePair pair, InsertionPoint point, Exchange baseline)
+      throws IOException, InterruptedException {
+    String value = point.originalValue();
+    Exchange delayed =
+        http().send(point.request(), Mutation.setParam(point, value + pair.delayPayload()));
+    Exchange control =
+        http().send(point.request(), Mutation.setParam(point, value + pair.controlPayload()));
+    if (isDelayed(delayed) && !isDelayed(control)) {
+      report(
+          new FindingLocation.Parameter(point.key()),
+          delayed,
+          "Time-based SQL injection (" + pair.engine() + ") with \"" + pair.delayPayload() + "\"",
+          0.8);
+      return true;
+    }
+    return false;
+  }
+
+  private boolean isDelayed(Exchange exchange) {
+    return exchange.elapsed().compareTo(TIME_DELAY_THRESHOLD) >= 0;
+  }
+
   private boolean similar(Exchange first, Exchange second) {
     if (first.response().status() != second.response().status()) {
       return false;
@@ -116,4 +163,6 @@ public class SqlInjection extends Rule {
   }
 
   private record BooleanPair(String whenTrue, String whenFalse) {}
+
+  private record TimePair(String engine, String delayPayload, String controlPayload) {}
 }
