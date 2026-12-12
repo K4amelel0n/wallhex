@@ -60,7 +60,8 @@ public class SqlInjection extends Rule {
 
   private boolean checkErrorBased(String payload, InsertionPoint point, Exchange baseline)
       throws IOException, InterruptedException {
-    Exchange attack = http().send(point.request(), Mutation.setParam(point, payload));
+    Exchange attack =
+        http().send(point.request(), Mutation.setParam(point, point.originalValue() + payload));
     FindingLocation location = new FindingLocation.Parameter(point.key());
     if (isNewSqlError(attack, baseline)) {
       report(location, attack, "SQL error after payload " + payload, 0.9);
