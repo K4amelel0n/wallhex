@@ -13,12 +13,14 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.finding.Finding;
 import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
+import wallhex.engine.http.Mutation;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Location;
 import wallhex.engine.model.Sample;
@@ -44,8 +46,12 @@ public class SqlInjectionTest {
   }
 
   private static InsertionPoint queryPoint() {
+    return queryPoint("");
+  }
+
+  private static InsertionPoint queryPoint(String originalValue) {
     return new InsertionPoint(
-        new CapturedRequest(URL, "GET", null, "fetch"), Location.QUERY, "q", "");
+        new CapturedRequest(URL, "GET", null, "fetch"), Location.QUERY, "q", originalValue);
   }
 
   private static Sample sample(InsertionPoint point, Exchange baseline) {
@@ -92,6 +98,21 @@ public class SqlInjectionTest {
       rule.errorBased(sample(point, baseline), point);
 
       assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldAppendEachPayloadToOriginalValue() throws Exception {
+      InsertionPoint point = queryPoint("books");
+      Exchange baseline = exchange(200, "[]");
+      when(http.send(any(), any())).thenReturn(exchange(200, "[]"));
+
+      rule.errorBased(sample(point, baseline), point);
+
+      ArgumentCaptor<Mutation> mutations = ArgumentCaptor.forClass(Mutation.class);
+      verify(http, times(3)).send(any(), mutations.capture());
+      assertThat(mutations.getAllValues())
+          .map(Mutation::value)
+          .containsExactly("books'", "books\"", "books')");
     }
 
     @Test
