@@ -30,9 +30,7 @@ public class SqlInjection extends Rule {
 
   private static final List<BooleanPair> BOOLEAN_PAIRS =
       List.of(
-          new BooleanPair(" AND 1=1", " AND 1=2"),
-          new BooleanPair("' AND '1'='1", "' AND '1'='2"),
-          new BooleanPair("' OR '1'='1' -- ", "' OR '1'='2' -- "));
+          new BooleanPair(" AND 1=1", " AND 1=2"), new BooleanPair("' AND '1'='1", "' AND '1'='2"));
 
   private static final double BODY_LENGTH_TOLERANCE = 0.05;
 
