@@ -3,6 +3,7 @@ package wallhex;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -27,6 +28,10 @@ import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
 import wallhex.engine.rules.MissingSecurityHeaders;
 import wallhex.engine.rules.SqlInjection;
+import wallhex.engine.rules.cookies.CookieWithoutHttpOnly;
+import wallhex.engine.rules.cookies.CookieWithoutSameSite;
+import wallhex.engine.rules.cookies.CookieWithoutSecure;
+import wallhex.surface.CrawlStatsFile;
 import wallhex.surface.FilteredRequests;
 import wallhex.surface.RequestsFile;
 
@@ -36,7 +41,7 @@ public class App {
 
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
-  private static final List<Rule> RULES = List.of(new MissingSecurityHeaders(), new SqlInjection());
+  private static final List<Rule> RULES = List.of(new MissingSecurityHeaders(), new SqlInjection(), new CookieWithoutSecure(), new CookieWithoutHttpOnly(), new CookieWithoutSameSite());
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
@@ -96,16 +101,22 @@ public class App {
         result.counters().executedTasks(),
         result.counters().failedTasks(),
         result.counters().reloadsAvoided());
+    log.info("Failures by kind: {}", new TreeMap<>(result.counters().failuresByKind()));
     log.info(
         "Found but not visited: pendingAtEnd={}, skippedByPolicy={}",
         result.counters().pendingAtEnd(),
         result.counters().skippedByPolicy());
+    log.info("Skipped by reason: {}", new TreeMap<>(result.counters().skippedByReason()));
 
     log.info("Forms captured: {}", result.forms().size());
     log.info("Forms captured on page loads: {}", result.pageForms().size());
 
     RequestsFile.write(result, requestsFile);
     log.info("Requests saved to {}", requestsFile);
+
+    Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
+    CrawlStatsFile.write(result, statsFile);
+    log.info("Crawl stats saved to {}", statsFile);
     return RequestsFile.requestsOf(result);
   }
 

@@ -18,6 +18,21 @@ public sealed interface FindingLocation {
     }
   }
 
+  record Cookie(String host, String name) implements FindingLocation {
+
+    public Cookie {
+      Objects.requireNonNull(host, "host");
+      Objects.requireNonNull(name, "name");
+      if (host.isBlank()) {
+        throw new IllegalArgumentException("host must not be blank");
+      }
+      if (name.isBlank()) {
+        throw new IllegalArgumentException("name must not be blank");
+      }
+      host = host.toLowerCase(Locale.ROOT);
+    }
+  }
+
   record Endpoint(EndpointKey endpoint) implements FindingLocation {
 
     public Endpoint {

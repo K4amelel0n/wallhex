@@ -53,6 +53,12 @@ public enum VulnType {
       OwaspCategory.A02,
       Severity.LOW,
       "Set the HttpOnly attribute on session and other sensitive cookies."),
+  COOKIE_WITHOUT_SAMESITE(
+      "Cookie without SameSite attribute",
+      1275,
+      OwaspCategory.A02,
+      Severity.LOW,
+      "Set SameSite=Lax or SameSite=Strict on session and other sensitive cookies."),
   MISSING_HSTS(
       "Missing Strict-Transport-Security header",
       319,

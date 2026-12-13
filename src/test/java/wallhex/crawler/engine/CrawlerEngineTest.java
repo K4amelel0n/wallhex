@@ -9,14 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.crawler.graph.ReplayPath;
 import wallhex.crawler.result.CrawlResult;
 import wallhex.crawler.result.ErrorKind;
 import wallhex.crawler.scheduling.CrawlingPolicy;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.crawler.task.ClickTask;
 import wallhex.crawler.task.SubmitTask;
 
@@ -278,6 +282,13 @@ class CrawlerEngineTest {
 
       assertEquals(2, result.counters().executedTasks());
     }
+
+    @Test
+    void shouldCountDepthSkipsForRevealedComponents() {
+      var result = crawl(menuApp(), limits(2, 50));
+
+      assertEquals(Map.of(SkipReason.DEPTH, 1), result.counters().skippedByReason());
+    }
   }
 
   @Nested
@@ -365,6 +376,69 @@ class CrawlerEngineTest {
 
       assertEquals(1, fake.executionsOf("home", "a").size());
     }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = ErrorKind.class, mode = EnumSource.Mode.EXCLUDE, names = "NO_OUTCOME")
+    void shouldCountFailureUnderItsKind(ErrorKind kind) {
+      var fake = fourStateApp().fail("home", "a", kind);
+
+      var result = crawl(fake);
+
+      assertEquals(Map.of(kind, 1), result.counters().failuresByKind());
+    }
+
+    @Test
+    void shouldCountFailuresOfDifferentKindsSeparately() {
+      var fake =
+          fourStateApp()
+              .fail("home", "a", ErrorKind.CLICK_TIMEOUT)
+              .fail("home", "b", ErrorKind.CLICK_TIMEOUT)
+              .fail("home", "c", ErrorKind.TARGET_NOT_CLICKABLE);
+
+      var result = crawl(fake);
+
+      assertEquals(
+          Map.of(ErrorKind.CLICK_TIMEOUT, 2, ErrorKind.TARGET_NOT_CLICKABLE, 1),
+          result.counters().failuresByKind());
+      assertEquals(3, result.counters().failedTasks());
+    }
+
+    @Test
+    void shouldListFailuresInOrderOfOccurrence() {
+      var fake =
+          fourStateApp()
+              .fail("home", "a", ErrorKind.CLICK_TIMEOUT)
+              .fail("home", "c", ErrorKind.TARGET_NOT_CLICKABLE);
+
+      var result = crawl(fake);
+
+      assertEquals(
+          List.of(ErrorKind.CLICK_TIMEOUT, ErrorKind.TARGET_NOT_CLICKABLE),
+          result.failures().stream().map(failure -> failure.kind()).toList());
+      assertEquals(
+          List.of("a", "c"),
+          result.failures().stream()
+              .map(failure -> ((ClickTask) failure.task()).action().expectedText())
+              .toList());
+    }
+
+    @Test
+    void shouldKeepMessageOfFailure() {
+      var fake = fourStateApp().fail("home", "a", ErrorKind.CLICK_TIMEOUT);
+
+      var result = crawl(fake);
+
+      assertEquals(1, result.failures().size());
+      assertFalse(result.failures().get(0).message().isBlank());
+    }
+
+    @Test
+    void shouldHaveNoFailuresWhenAllTasksSucceed() {
+      var result = crawl(fourStateApp());
+
+      assertTrue(result.failures().isEmpty());
+      assertTrue(result.counters().failuresByKind().isEmpty());
+    }
   }
 
   @Nested
@@ -426,6 +500,17 @@ class CrawlerEngineTest {
 
       assertEquals(3, result.counters().executedTasks());
       assertEquals(3, result.counters().failedTasks());
+    }
+
+    @Test
+    void shouldRecordNoOutcomeFailureForEachSilentTask() {
+      var fake = fourStateApp().silent();
+
+      var result = crawl(fake);
+
+      assertEquals(Map.of(ErrorKind.NO_OUTCOME, 3), result.counters().failuresByKind());
+      assertEquals(3, result.failures().size());
+      assertTrue(result.failures().stream().allMatch(f -> f.kind() == ErrorKind.NO_OUTCOME));
     }
   }
 
@@ -551,6 +636,7 @@ class CrawlerEngineTest {
 
       assertEquals(0, result.counters().executedTasks());
       assertEquals(1, result.counters().skippedByPolicy());
+      assertEquals(Map.of(SkipReason.EXCLUDED_KEYWORD, 1), result.counters().skippedByReason());
     }
 
     @Test
@@ -584,6 +670,28 @@ class CrawlerEngineTest {
 
       assertEquals(2, result.counters().executedTasks());
       assertEquals(1, result.counters().reloadsAvoided());
+    }
+
+    @Test
+    void shouldCountSkipsPerReason() {
+      var fake =
+          new FakeTaskExecutor()
+              .page("home", "/home", "Delete", "away", "Delete all")
+              .href("home", "away", "https://evil.com/x");
+
+      var result = crawl(fake);
+
+      assertEquals(3, result.counters().skippedByPolicy());
+      assertEquals(
+          Map.of(SkipReason.EXCLUDED_KEYWORD, 2, SkipReason.OUT_OF_SCOPE, 1),
+          result.counters().skippedByReason());
+    }
+
+    @Test
+    void shouldHaveNoSkipsWhenEverythingIsScheduled() {
+      var result = crawl(new FakeTaskExecutor().page("home", "/home", "a").page("A", "/a"));
+
+      assertEquals(Map.of(), result.counters().skippedByReason());
     }
   }
 
@@ -635,6 +743,27 @@ class CrawlerEngineTest {
       var result = crawl(fake, limits(5, 50, Duration.ofSeconds(2)), clock);
 
       assertEquals(0, result.counters().executedTasks());
+    }
+  }
+
+  @Nested
+  class DurationOfCrawl {
+
+    @Test
+    void shouldMeasureDurationWithClock() {
+      var clock = new MutableClock();
+      var fake = fourStateApp().timed(clock, Duration.ofSeconds(1), Duration.ofSeconds(1));
+
+      var result = crawl(fake, limits(5, 50, Duration.ofSeconds(3)), clock);
+
+      assertEquals(Duration.ofSeconds(3), result.duration());
+    }
+
+    @Test
+    void shouldReportZeroDurationWhenClockDoesNotMove() {
+      var result = crawl(fourStateApp(), limits(5, 50, Duration.ofSeconds(3)), new MutableClock());
+
+      assertEquals(Duration.ZERO, result.duration());
     }
   }
 
