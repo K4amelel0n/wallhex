@@ -2,6 +2,7 @@ package wallhex;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.TreeMap;
 import org.slf4j.Logger;
@@ -31,6 +32,7 @@ import wallhex.engine.rules.cookies.CookieWithoutSameSite;
 import wallhex.engine.rules.cookies.CookieWithoutSecure;
 import wallhex.surface.CrawlStatsFile;
 import wallhex.surface.FilteredRequests;
+import wallhex.surface.OutputArchive;
 import wallhex.surface.RequestsFile;
 
 public class App {
@@ -41,6 +43,7 @@ public class App {
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
   private static final List<Rule> RULES =
       List.of(new CookieWithoutSecure(), new CookieWithoutHttpOnly(), new CookieWithoutSameSite());
+  private static final OutputArchive ARCHIVE = new OutputArchive(ZoneId.systemDefault());
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
@@ -62,7 +65,7 @@ public class App {
       List<CapturedRequest> requests =
           config.runs(Stage.CRAWL) ? crawl(config) : readRequests(config.engine());
       if (config.runs(Stage.TEST)) {
-        runTests(config.engine(), requests);
+        runTests(config.engine(), config.archivePrevious(), requests);
       }
     } catch (IOException | JacksonException e) {
       log.error("Wallhex failed: {}", e.getMessage());
@@ -110,16 +113,19 @@ public class App {
     log.info("Forms captured: {}", result.forms().size());
     log.info("Forms captured on page loads: {}", result.pageForms().size());
 
+    Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
+    archivePrevious(config.archivePrevious(), requestsFile, statsFile);
+
     RequestsFile.write(result, requestsFile);
     log.info("Requests saved to {}", requestsFile);
 
-    Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
     CrawlStatsFile.write(result, statsFile);
     log.info("Crawl stats saved to {}", statsFile);
     return RequestsFile.requestsOf(result);
   }
 
-  private static void runTests(EngineConfig config, List<CapturedRequest> requests)
+  private static void runTests(
+      EngineConfig config, boolean archivePrevious, List<CapturedRequest> requests)
       throws IOException, InterruptedException {
     List<CapturedRequest> testable = FilteredRequests.from(requests).testable();
     log.info("Testing {} of {} requests", testable.size(), requests.size());
@@ -134,8 +140,18 @@ public class App {
     }
 
     List<Finding> findings = reporter.findings();
+    archivePrevious(archivePrevious, config.findingsFile());
     FindingsFile.write(findings, config.findingsFile());
     log.info("Findings: {}, failed tasks: {}", findings.size(), failedTasks);
     log.info("Findings saved to {}", config.findingsFile());
+  }
+
+  private static void archivePrevious(boolean enabled, Path... files) throws IOException {
+    if (!enabled) {
+      return;
+    }
+    for (Path file : files) {
+      ARCHIVE.archive(file).ifPresent(archived -> log.info("Archived {} to {}", file, archived));
+    }
   }
 }
