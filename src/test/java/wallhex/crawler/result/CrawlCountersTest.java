@@ -8,11 +8,16 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.crawler.scheduling.SkipReason;
 
 class CrawlCountersTest {
 
   private static CrawlCounters withFailures(int failedTasks, Map<ErrorKind, Integer> byKind) {
-    return new CrawlCounters(failedTasks, failedTasks, 0, 0, 0, byKind);
+    return new CrawlCounters(failedTasks, failedTasks, 0, 0, 0, Map.of(), byKind);
+  }
+
+  private static CrawlCounters withSkipped(int skippedByPolicy, Map<SkipReason, Integer> byReason) {
+    return new CrawlCounters(0, 0, 0, 0, skippedByPolicy, byReason, Map.of());
   }
 
   @Nested
@@ -91,6 +96,58 @@ class CrawlCountersTest {
       assertThrows(
           UnsupportedOperationException.class,
           () -> counters.failuresByKind().put(ErrorKind.NO_OUTCOME, 1));
+    }
+  }
+
+  @Nested
+  class SkippedByReason {
+
+    @Test
+    void shouldAcceptSumEqualToSkippedByPolicy() {
+      assertDoesNotThrow(
+          () -> withSkipped(3, Map.of(SkipReason.DEPTH, 2, SkipReason.OUT_OF_SCOPE, 1)));
+    }
+
+    @Test
+    void shouldAcceptEmptyMapWithoutSkips() {
+      assertDoesNotThrow(() -> withSkipped(0, Map.of()));
+    }
+
+    @Test
+    void shouldRejectSumDifferentFromSkippedByPolicy() {
+      assertThrows(
+          IllegalArgumentException.class, () -> withSkipped(2, Map.of(SkipReason.DEPTH, 1)));
+    }
+
+    @Test
+    void shouldRejectNegativeCount() {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> withSkipped(1, Map.of(SkipReason.DEPTH, 2, SkipReason.OUT_OF_SCOPE, -1)));
+    }
+
+    @Test
+    void shouldRejectNullMap() {
+      assertThrows(IllegalArgumentException.class, () -> withSkipped(0, null));
+    }
+
+    @Test
+    void shouldRejectNullReason() {
+      var byReason = new HashMap<SkipReason, Integer>();
+      byReason.put(null, 1);
+
+      assertThrows(IllegalArgumentException.class, () -> withSkipped(1, byReason));
+    }
+
+    @Test
+    void shouldCopyMap() {
+      var byReason = new HashMap<SkipReason, Integer>();
+      byReason.put(SkipReason.DEPTH, 1);
+
+      var counters = withSkipped(1, byReason);
+      byReason.put(SkipReason.DEPTH, 5);
+
+      assertEquals(Map.of(SkipReason.DEPTH, 1), counters.skippedByReason());
     }
   }
 }

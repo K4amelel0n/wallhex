@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.result.ErrorKind;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.surface.CrawlStats;
 
 public final class CrawlReport {
@@ -42,6 +43,20 @@ public final class CrawlReport {
     out.append("  reloads avoided:   ").append(stats.reloadsAvoided()).append('\n');
     out.append("  pending at end:    ").append(stats.pendingAtEnd()).append('\n');
     out.append("  skipped by policy: ").append(stats.skippedByPolicy()).append('\n');
+    out.append("  skipped by reason:");
+    if (stats.skippedByReason().isEmpty()) {
+      out.append(" none\n");
+    } else {
+      out.append('\n');
+      for (Map.Entry<SkipReason, Integer> entry :
+          new TreeMap<>(stats.skippedByReason()).entrySet()) {
+        out.append("    ")
+            .append(entry.getKey())
+            .append(": ")
+            .append(entry.getValue())
+            .append('\n');
+      }
+    }
     out.append("  failures by kind:");
     if (stats.failuresByKind().isEmpty()) {
       out.append(" none\n");

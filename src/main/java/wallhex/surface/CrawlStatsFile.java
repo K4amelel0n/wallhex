@@ -38,6 +38,7 @@ public final class CrawlStatsFile {
         counters.reloadsAvoided(),
         counters.pendingAtEnd(),
         counters.skippedByPolicy(),
+        counters.skippedByReason(),
         counters.failuresByKind(),
         result.failures().stream().map(CrawlStatsFile::failureOf).toList());
   }

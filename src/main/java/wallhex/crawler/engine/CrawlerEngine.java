@@ -26,6 +26,7 @@ import wallhex.crawler.result.CrawlResult;
 import wallhex.crawler.result.ErrorKind;
 import wallhex.crawler.result.ExecutionError;
 import wallhex.crawler.scheduling.CrawlingPolicy;
+import wallhex.crawler.scheduling.SkipReason;
 import wallhex.crawler.scheduling.TaskQueue;
 import wallhex.crawler.task.ClickTask;
 import wallhex.crawler.task.CrawlTask;
@@ -57,6 +58,7 @@ public class CrawlerEngine {
   private int failedTasks;
   private int reloadsAvoided;
   private int skippedByPolicy;
+  private Map<SkipReason, Integer> skippedByReason;
   private Map<ErrorKind, Integer> failuresByKind;
   private List<ExecutionError> failures;
 
@@ -98,6 +100,7 @@ public class CrawlerEngine {
       failedTasks = 0;
       reloadsAvoided = 0;
       skippedByPolicy = 0;
+      skippedByReason = new EnumMap<>(SkipReason.class);
       failuresByKind = new EnumMap<>(ErrorKind.class);
       failures = new ArrayList<>();
 
@@ -138,6 +141,7 @@ public class CrawlerEngine {
               reloadsAvoided,
               queue.pendingCount(),
               skippedByPolicy,
+              skippedByReason,
               failuresByKind),
           failures,
           elapsed);
@@ -307,11 +311,12 @@ public class CrawlerEngine {
         continue;
       }
       SubmitTask task = new SubmitTask(pageUrl, form, revealedBy, depth);
-      if (policy.canSchedule(task)) {
+      Optional<SkipReason> skipReason = policy.skipReason(task);
+      if (skipReason.isEmpty()) {
         graph.addPage(pageUrl);
         queue.enqueue(task);
       } else {
-        skippedByPolicy++;
+        countSkipped(skipReason.get());
       }
     }
   }
@@ -322,11 +327,17 @@ public class CrawlerEngine {
     }
     for (ElementTarget candidate : candidates) {
       CrawlTask task = new ClickTask(pageUrl, candidate, depth);
-      if (policy.canSchedule(task)) {
+      Optional<SkipReason> skipReason = policy.skipReason(task);
+      if (skipReason.isEmpty()) {
         queue.enqueue(task);
       } else {
-        skippedByPolicy++;
+        countSkipped(skipReason.get());
       }
     }
+  }
+
+  private void countSkipped(SkipReason reason) {
+    skippedByPolicy++;
+    skippedByReason.merge(reason, 1, Integer::sum);
   }
 }
