@@ -26,6 +26,8 @@ import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
+import wallhex.engine.rules.MissingSecurityHeaders;
+import wallhex.engine.rules.SqlInjection;
 import wallhex.engine.rules.cookies.CookieWithoutHttpOnly;
 import wallhex.engine.rules.cookies.CookieWithoutSameSite;
 import wallhex.engine.rules.cookies.CookieWithoutSecure;
@@ -39,8 +41,7 @@ public class App {
 
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
-  private static final List<Rule> RULES =
-      List.of(new CookieWithoutSecure(), new CookieWithoutHttpOnly(), new CookieWithoutSameSite());
+  private static final List<Rule> RULES = List.of(new MissingSecurityHeaders(), new SqlInjection(), new CookieWithoutSecure(), new CookieWithoutHttpOnly(), new CookieWithoutSameSite());
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
