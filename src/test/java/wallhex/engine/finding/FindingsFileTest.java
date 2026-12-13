@@ -1,6 +1,7 @@
 package wallhex.engine.finding;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static wallhex.engine.finding.FindingFixtures.cookie;
 import static wallhex.engine.finding.FindingFixtures.exchange;
 import static wallhex.engine.finding.FindingFixtures.host;
 import static wallhex.engine.finding.FindingFixtures.parameter;
@@ -77,6 +78,23 @@ public class FindingsFileTest {
 
       assertThat(location.get("level").asString()).isEqualTo("host");
       assertThat(location.get("host").asString()).isEqualTo("app.test");
+    }
+
+    @Test
+    void shouldWriteCookieLocation() throws IOException {
+      Path file = dir.resolve("findings.json");
+      FindingsFile.write(
+          List.of(
+              FindingFixtures.finding(
+                  VulnType.COOKIE_WITHOUT_HTTPONLY, cookie("app.test", "PHPSESSID"), 1.0)),
+          file);
+
+      JsonNode location =
+          JsonMapper.builder().build().readTree(file.toFile()).get(0).get("location");
+
+      assertThat(location.get("level").asString()).isEqualTo("cookie");
+      assertThat(location.get("host").asString()).isEqualTo("app.test");
+      assertThat(location.get("name").asString()).isEqualTo("PHPSESSID");
     }
   }
 }

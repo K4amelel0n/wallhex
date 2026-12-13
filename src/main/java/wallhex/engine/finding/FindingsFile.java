@@ -63,6 +63,8 @@ public final class FindingsFile {
     static LocationEntry of(FindingLocation location) {
       return switch (location) {
         case FindingLocation.Host h -> new LocationEntry("host", h.host(), null, null, null, null);
+        case FindingLocation.Cookie c ->
+            new LocationEntry("cookie", c.host(), null, null, null, c.name());
         case FindingLocation.Endpoint e ->
             new LocationEntry(
                 "endpoint", null, e.endpoint().method(), e.endpoint().path(), null, null);
