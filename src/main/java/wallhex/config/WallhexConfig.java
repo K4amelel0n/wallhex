@@ -13,6 +13,7 @@ public record WallhexConfig(
     CrawlingConfig crawling,
     BrowserConfig browser,
     Path requestsFile,
+    boolean archivePrevious,
     EngineConfig engine) {
 
   public WallhexConfig {

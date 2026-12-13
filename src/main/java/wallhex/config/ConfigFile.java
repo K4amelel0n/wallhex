@@ -22,6 +22,7 @@ import wallhex.engine.config.EngineConfig;
 public final class ConfigFile {
 
   public static final Path DEFAULT_REQUESTS_FILE = Path.of("wallhex-requests.json");
+  public static final boolean DEFAULT_ARCHIVE_PREVIOUS = true;
 
   private static final YAMLMapper MAPPER =
       YAMLMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
@@ -49,7 +50,7 @@ public final class ConfigFile {
       Duration networkWaitCap,
       List<String> overlayDismissSelectors) {}
 
-  record Output(Path requestsFile) {}
+  record Output(Path requestsFile, Boolean archivePrevious) {}
 
   record Engine(
       Path requestsFile,
@@ -126,8 +127,10 @@ public final class ConfigFile {
             requireNonNullElse(
                 browser.overlayDismissSelectors(), defaults.overlayDismissSelectors()));
 
-    Output output = requireNonNullElse(content.output(), new Output(null));
+    Output output = requireNonNullElse(content.output(), new Output(null, null));
     Path requestsFile = requireNonNullElse(output.requestsFile(), DEFAULT_REQUESTS_FILE);
+    boolean archivePrevious =
+        requireNonNullElse(output.archivePrevious(), DEFAULT_ARCHIVE_PREVIOUS);
 
     Engine engine = requireNonNullElse(content.engine(), new Engine(null, null, null, null));
     EngineConfig engineConfig =
@@ -139,6 +142,6 @@ public final class ConfigFile {
             requireNonNullElse(engine.excludedMethods(), EngineConfig.DEFAULT_EXCLUDED_METHODS));
 
     return new WallhexConfig(
-        url, stages, crawlingConfig, browserConfig, requestsFile, engineConfig);
+        url, stages, crawlingConfig, browserConfig, requestsFile, archivePrevious, engineConfig);
   }
 }
