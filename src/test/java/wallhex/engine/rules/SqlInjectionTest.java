@@ -258,8 +258,16 @@ public class SqlInjectionTest {
       rule.timeBased(sample(point, baseline), point);
 
       ArgumentCaptor<Mutation> mutations = ArgumentCaptor.forClass(Mutation.class);
-      verify(http, times(8)).send(any(), mutations.capture());
-      assertThat(mutations.getAllValues().get(0).value()).startsWith("books");
+      verify(http, times(18)).send(any(), mutations.capture());
+      assertThat(mutations.getAllValues())
+          .map(Mutation::value)
+          .allSatisfy(value -> assertThat(value).startsWith("books"))
+          .anySatisfy(value -> assertThat(value).contains(" AND "))
+          .anySatisfy(value -> assertThat(value).contains(" OR "))
+          .anySatisfy(value -> assertThat(value).contains("SELECT 1 WHERE "))
+          .anySatisfy(value -> assertThat(value).contains("SLEEP(5)"))
+          .anySatisfy(value -> assertThat(value).contains("pg_sleep(5)"))
+          .anySatisfy(value -> assertThat(value).contains("RANDOMBLOB(100000000)"));
     }
   }
 }
