@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import wallhex.auth.Account;
+import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
@@ -293,6 +295,134 @@ class ConfigFileTest {
       assertThatThrownBy(() -> ConfigFile.load(file))
           .isInstanceOf(ConfigException.class)
           .hasMessageContaining("requestBudget");
+    }
+  }
+
+  @Nested
+  class Auth {
+
+    @Test
+    void shouldReadEveryField() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://localhost:3001
+              auth:
+                loginUrl: http://localhost:3001/#/login
+                loggedInIndicator: "#logout"
+                usernameSelector: "#email"
+                passwordSelector: "#password"
+                submitSelector: "#loginButton"
+                crawlAs: bob
+                accounts:
+                  - id: alice
+                    username: jim@juice-sh.op
+                    password: ncc-1701
+                  - id: bob
+                    username: bender@juice-sh.op
+                    password: OhG0dPlease1nsertLiquor!
+              """);
+
+      AuthConfig auth = ConfigFile.load(file).auth().orElseThrow();
+
+      assertThat(auth)
+          .isEqualTo(
+              new AuthConfig(
+                  "http://localhost:3001/#/login",
+                  "#logout",
+                  "#email",
+                  "#password",
+                  "#loginButton",
+                  "bob",
+                  List.of(
+                      new Account("alice", "jim@juice-sh.op", "ncc-1701"),
+                      new Account("bob", "bender@juice-sh.op", "OhG0dPlease1nsertLiquor!"))));
+      assertThat(auth.crawlAccount().id()).isEqualTo("bob");
+    }
+
+    @Test
+    void shouldCrawlAnonymouslyWhenSectionIsMissing() throws IOException {
+      Path file = write("target:\n  url: http://app.test\n");
+
+      assertThat(ConfigFile.load(file).auth()).isEmpty();
+    }
+
+    @Test
+    void shouldUseDefaultSelectors() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              auth:
+                loginUrl: http://app.test/login
+                loggedInIndicator: "#logout"
+                crawlAs: alice
+                accounts:
+                  - {id: alice, username: alice, password: secret}
+              """);
+
+      AuthConfig auth = ConfigFile.load(file).auth().orElseThrow();
+
+      assertThat(auth.usernameSelector()).isEqualTo(AuthConfig.DEFAULT_USERNAME_SELECTOR);
+      assertThat(auth.passwordSelector()).isEqualTo(AuthConfig.DEFAULT_PASSWORD_SELECTOR);
+      assertThat(auth.submitSelector()).isEqualTo(AuthConfig.DEFAULT_SUBMIT_SELECTOR);
+    }
+
+    @Test
+    void shouldRejectUnknownCrawlAs() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              auth:
+                loginUrl: http://app.test/login
+                loggedInIndicator: "#logout"
+                crawlAs: carol
+                accounts:
+                  - {id: alice, username: alice, password: secret}
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("crawlAs names no account: carol");
+    }
+
+    @Test
+    void shouldRejectMissingAccounts() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              auth:
+                loginUrl: http://app.test/login
+                loggedInIndicator: "#logout"
+                crawlAs: alice
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("accounts must not be empty");
+    }
+
+    @Test
+    void shouldRejectUnknownKey() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              auth:
+                loginUrl: http://app.test/login
+                logoutUrl: http://app.test/logout
+              """);
+
+      assertThatThrownBy(() -> ConfigFile.load(file))
+          .isInstanceOf(ConfigException.class)
+          .hasMessageContaining("logoutUrl");
     }
   }
 

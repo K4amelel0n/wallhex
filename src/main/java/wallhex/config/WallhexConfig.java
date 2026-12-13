@@ -2,7 +2,9 @@ package wallhex.config;
 
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
@@ -14,7 +16,8 @@ public record WallhexConfig(
     BrowserConfig browser,
     Path requestsFile,
     boolean archivePrevious,
-    EngineConfig engine) {
+    EngineConfig engine,
+    Optional<AuthConfig> auth) {
 
   public WallhexConfig {
     Objects.requireNonNull(targetUrl, "targetUrl");
@@ -23,6 +26,7 @@ public record WallhexConfig(
     Objects.requireNonNull(browser, "browser");
     Objects.requireNonNull(requestsFile, "requestsFile");
     Objects.requireNonNull(engine, "engine");
+    Objects.requireNonNull(auth, "auth");
     if (stages.isEmpty()) {
       throw new IllegalArgumentException("stages must not be empty");
     }
