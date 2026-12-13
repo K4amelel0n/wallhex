@@ -1,0 +1,65 @@
+package wallhex.engine.rules;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import wallhex.engine.finding.FindingLocation;
+import wallhex.engine.finding.Vuln;
+import wallhex.engine.finding.VulnType;
+import wallhex.engine.http.Exchange;
+import wallhex.engine.model.Sample;
+import wallhex.engine.rule.Passive;
+import wallhex.engine.rule.Rule;
+
+@Vuln(VulnType.MISSING_SECURITY_HEADERS)
+public class MissingSecurityHeaders extends Rule {
+
+  private static final double CONFIDENCE = 1.0;
+
+  @Passive
+  public void check(Sample sample) {
+    Exchange exchange = sample.baseline();
+    Exchange.Response response = exchange.response();
+    if (!isSuccessfulHtml(response)) {
+      return;
+    }
+
+    List<String> missing = missingHeaders(response.headers());
+    if (missing.isEmpty()) {
+      return;
+    }
+
+    FindingLocation location = new FindingLocation.Host(exchange.request().uri().getHost());
+    report(location, exchange, "Missing: " + String.join(", ", missing), CONFIDENCE);
+  }
+
+  private boolean isSuccessfulHtml(Exchange.Response response) {
+    return response.status() >= 200
+        && response.status() < 300
+        && firstValue(response.headers(), "content-type").startsWith("text/html");
+  }
+
+  private List<String> missingHeaders(Map<String, List<String>> headers) {
+    String csp = firstValue(headers, "content-security-policy");
+    List<String> missing = new ArrayList<>();
+    if (csp.isEmpty()) {
+      missing.add("Content-Security-Policy");
+    }
+    if (!firstValue(headers, "x-content-type-options").contains("nosniff")) {
+      missing.add("X-Content-Type-Options");
+    }
+    if (!headers.containsKey("x-frame-options") && !csp.contains("frame-ancestors")) {
+      missing.add("X-Frame-Options");
+    }
+    return missing;
+  }
+
+  private String firstValue(Map<String, List<String>> headers, String name) {
+    List<String> values = headers.get(name);
+    if (values == null || values.isEmpty()) {
+      return "";
+    }
+    return values.getFirst().toLowerCase(Locale.ROOT);
+  }
+}
