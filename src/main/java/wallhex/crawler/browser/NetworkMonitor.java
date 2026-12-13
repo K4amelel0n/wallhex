@@ -1,10 +1,7 @@
 package wallhex.crawler.browser;
 
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Request;
-import com.microsoft.playwright.Response;
-import com.microsoft.playwright.options.Timing;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,13 +10,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import wallhex.crawler.capture.CapturedRequest;
-import wallhex.crawler.capture.CapturedResponse;
 
 class NetworkMonitor {
 
@@ -79,7 +74,9 @@ class NetworkMonitor {
       logInFlightAtCap();
     }
 
-    return List.copyOf(requestsBuffer).stream().map(NetworkMonitor::toCapturedRequest).toList();
+    return List.copyOf(requestsBuffer).stream()
+        .map(seen -> PlaywrightRequests.capture(seen.request(), seen.startedAt()))
+        .toList();
   }
 
   public void forgetInFlight() {
@@ -146,55 +143,5 @@ class NetworkMonitor {
     }
   }
 
-  private static CapturedRequest toCapturedRequest(SeenRequest seen) {
-    Request request = seen.request();
-    return new CapturedRequest(
-        request.url(),
-        request.method(),
-        request.postData(),
-        request.resourceType(),
-        headersOf(request),
-        responseOf(request),
-        seen.startedAt());
-  }
-
   private record SeenRequest(Request request, Instant startedAt) {}
-
-  private static CapturedResponse responseOf(Request request) {
-    Response response = request.existingResponse();
-    if (response == null) {
-      return null;
-    }
-    return new CapturedResponse(
-        response.status(), responseHeadersOf(response), lengthOf(response), durationOf(request));
-  }
-
-  private static Map<String, String> responseHeadersOf(Response response) {
-    try {
-      return response.allHeaders();
-    } catch (PlaywrightException e) {
-      return response.headers();
-    }
-  }
-
-  private static long lengthOf(Response response) {
-    try {
-      return response.body().length;
-    } catch (PlaywrightException e) {
-      return CapturedResponse.UNKNOWN;
-    }
-  }
-
-  private static double durationOf(Request request) {
-    Timing timing = request.timing();
-    return timing == null || timing.responseEnd < 0 ? -1 : timing.responseEnd;
-  }
-
-  private static Map<String, String> headersOf(Request request) {
-    try {
-      return request.allHeaders();
-    } catch (PlaywrightException e) {
-      return request.headers();
-    }
-  }
 }

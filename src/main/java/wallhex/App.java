@@ -4,10 +4,18 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
+import wallhex.auth.Account;
+import wallhex.auth.AuthConfig;
+import wallhex.auth.Authenticator;
+import wallhex.auth.LoginFailedException;
+import wallhex.auth.LoginResult;
+import wallhex.auth.Session;
 import wallhex.config.ConfigException;
 import wallhex.config.ConfigFile;
 import wallhex.config.Stage;
@@ -44,7 +52,13 @@ public class App {
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
   private static final OutputArchive ARCHIVE = new OutputArchive(ZoneId.systemDefault());
-  private static final List<Rule> RULES = List.of(new MissingSecurityHeaders(), new SqlInjection(), new CookieWithoutSecure(), new CookieWithoutHttpOnly(), new CookieWithoutSameSite());
+  private static final List<Rule> RULES =
+      List.of(
+          new MissingSecurityHeaders(),
+          new SqlInjection(),
+          new CookieWithoutSecure(),
+          new CookieWithoutHttpOnly(),
+          new CookieWithoutSameSite());
 
   static void main(String[] args) {
     if (args.length != 2 || !args[0].equals("--config")) {
@@ -68,6 +82,9 @@ public class App {
       if (config.runs(Stage.TEST)) {
         runTests(config.engine(), config.archivePrevious(), requests);
       }
+    } catch (LoginFailedException e) {
+      log.error(e.getMessage());
+      System.exit(1);
     } catch (IOException | JacksonException e) {
       log.error("Wallhex failed: {}", e.getMessage());
       System.exit(1);
@@ -88,10 +105,14 @@ public class App {
     Path requestsFile = config.requestsFile();
     log.info("Crawling {}", rootUrl);
 
+    Optional<LoginResult> login = config.auth().map(auth -> login(auth, config));
+    Optional<Session> session = login.map(LoginResult::session);
+    List<CapturedRequest> loginRequests = login.map(LoginResult::loginRequests).orElse(List.of());
+
     CrawlingPolicy policy = new CrawlingPolicy(config.crawling());
     CrawlerEngine engine =
         new CrawlerEngine(
-            new CrawlerWorker(new PlaywrightBrowser(config.browser())), policy, rootUrl);
+            new CrawlerWorker(new PlaywrightBrowser(config.browser(), session)), policy, rootUrl);
 
     CrawlResult result = engine.crawl();
 
@@ -117,12 +138,29 @@ public class App {
     Path statsFile = CrawlStatsFile.siblingOf(requestsFile);
     archivePrevious(config.archivePrevious(), requestsFile, statsFile);
 
-    RequestsFile.write(result, requestsFile);
+    List<CapturedRequest> requests =
+        Stream.concat(loginRequests.stream(), RequestsFile.requestsOf(result).stream()).toList();
+    RequestsFile.write(requests, requestsFile);
     log.info("Requests saved to {}", requestsFile);
 
     CrawlStatsFile.write(result, statsFile);
     log.info("Crawl stats saved to {}", statsFile);
-    return RequestsFile.requestsOf(result);
+    return requests;
+  }
+
+  private static LoginResult login(AuthConfig auth, WallhexConfig config) {
+    Account account = auth.crawlAccount();
+    log.info("Logging in as {} at {}", account.id(), auth.loginUrl());
+    LoginResult login =
+        new Authenticator(auth, config.browser().overlayDismissSelectors()).login(account);
+    Session session = login.session();
+    log.info(
+        "Logged in as {}: {} cookies, authorization header {}, {} login requests captured",
+        account.id(),
+        session.cookies().size(),
+        session.authorization().isPresent() ? "captured" : "not seen",
+        login.loginRequests().size());
+    return login;
   }
 
   private static void runTests(

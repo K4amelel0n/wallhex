@@ -25,12 +25,15 @@ public final class RequestsFile {
   }
 
   public static void write(CrawlResult result, Path file) throws IOException {
+    write(requestsOf(result), file);
+  }
+
+  public static void write(List<CapturedRequest> requests, Path file) throws IOException {
     Path parent = file.toAbsolutePath().getParent();
     if (parent != null) {
       Files.createDirectories(parent);
     }
-    Files.writeString(
-        file, MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(requestsOf(result)));
+    Files.writeString(file, MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(requests));
   }
 
   public static List<CapturedRequest> read(Path file) throws IOException {

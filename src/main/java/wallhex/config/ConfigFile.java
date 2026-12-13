@@ -10,11 +10,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
+import wallhex.auth.Account;
+import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
@@ -33,7 +36,8 @@ public final class ConfigFile {
       Crawling crawling,
       Browser browser,
       Output output,
-      Engine engine) {}
+      Engine engine,
+      Auth auth) {}
 
   record Target(String url) {}
 
@@ -58,6 +62,17 @@ public final class ConfigFile {
       List<String> excludedPathKeywords,
       Set<String> excludedMethods) {}
 
+  record Auth(
+      String loginUrl,
+      String loggedInIndicator,
+      String usernameSelector,
+      String passwordSelector,
+      String submitSelector,
+      String crawlAs,
+      List<AccountEntry> accounts) {}
+
+  record AccountEntry(String id, String username, String password) {}
+
   private ConfigFile() {}
 
   public static WallhexConfig load(Path file) {
@@ -72,7 +87,7 @@ public final class ConfigFile {
   private static FileContent read(Path file) {
     try {
       FileContent content = MAPPER.readValue(Files.readString(file), FileContent.class);
-      return requireNonNullElse(content, new FileContent(null, null, null, null, null, null));
+      return requireNonNullElse(content, new FileContent(null, null, null, null, null, null, null));
     } catch (NoSuchFileException e) {
       throw new ConfigException("Config file not found: " + file, e);
     } catch (IOException e) {
@@ -142,6 +157,29 @@ public final class ConfigFile {
             requireNonNullElse(engine.excludedMethods(), EngineConfig.DEFAULT_EXCLUDED_METHODS));
 
     return new WallhexConfig(
-        url, stages, crawlingConfig, browserConfig, requestsFile, archivePrevious, engineConfig);
+        url,
+        stages,
+        crawlingConfig,
+        browserConfig,
+        requestsFile,
+        archivePrevious,
+        engineConfig,
+        Optional.ofNullable(content.auth()).map(ConfigFile::toAuthConfig));
+  }
+
+  private static AuthConfig toAuthConfig(Auth auth) {
+    List<AccountEntry> entries = requireNonNullElse(auth.accounts(), List.of());
+    List<Account> accounts =
+        entries.stream()
+            .map(entry -> new Account(entry.id(), entry.username(), entry.password()))
+            .toList();
+    return new AuthConfig(
+        auth.loginUrl(),
+        auth.loggedInIndicator(),
+        requireNonNullElse(auth.usernameSelector(), AuthConfig.DEFAULT_USERNAME_SELECTOR),
+        requireNonNullElse(auth.passwordSelector(), AuthConfig.DEFAULT_PASSWORD_SELECTOR),
+        requireNonNullElse(auth.submitSelector(), AuthConfig.DEFAULT_SUBMIT_SELECTOR),
+        auth.crawlAs(),
+        accounts);
   }
 }

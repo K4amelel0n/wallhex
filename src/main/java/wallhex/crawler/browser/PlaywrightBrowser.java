@@ -11,10 +11,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import wallhex.auth.Session;
 import wallhex.crawler.capture.ActionResult;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.capture.ClickEffect;
@@ -47,14 +49,21 @@ public class PlaywrightBrowser implements AutoCloseable {
   }
 
   public PlaywrightBrowser(BrowserConfig config) {
+    this(config, Optional.empty());
+  }
+
+  public PlaywrightBrowser(BrowserConfig config, Optional<Session> session) {
     this.config = Objects.requireNonNull(config, "config");
+    Objects.requireNonNull(session, "session");
     networkMonitor = new NetworkMonitor(config.networkWaitCap(), config.waitHosts());
 
     playwright = Playwright.create();
 
     try {
       browser = playwright.chromium().launch();
-      context = browser.newContext();
+      Browser.NewContextOptions options = new Browser.NewContextOptions();
+      session.ifPresent(value -> options.setStorageState(value.storageState()));
+      context = browser.newContext(options);
       initContext();
       page = context.newPage();
 

@@ -10,6 +10,8 @@ crawling:
   maxDepth: 5
   maxStates: 200
   maxDuration: PT10M
+  # Defaults plus forms that break the account (Change Password).
+  excludedKeywords: [logout, sign out, delete, remove, wyloguj, usuń, change, reset]
 
 browser:
   clickTimeout: PT2S
@@ -17,3 +19,20 @@ browser:
 
 output:
   requestsFile: evaluation/results/juice-shop/wallhex-requests.json
+
+auth:
+  loginUrl: http://localhost:3001/#/login
+  # Present only for a logged-in user; it sits in the closed side menu, so it is
+  # checked for presence in the DOM, not visibility.
+  loggedInIndicator: "a[aria-label='Logout']"
+  usernameSelector: "#email"
+  passwordSelector: "#password"
+  submitSelector: "#loginButton"
+  crawlAs: alice
+  accounts:
+    - id: alice
+      username: jim@juice-sh.op
+      password: ncc-1701
+    - id: bob
+      username: bender@juice-sh.op
+      password: OhG0dPlease1nsertLiquor!
