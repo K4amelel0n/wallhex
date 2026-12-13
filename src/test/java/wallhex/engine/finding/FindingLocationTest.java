@@ -2,6 +2,7 @@ package wallhex.engine.finding;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static wallhex.engine.finding.FindingFixtures.cookie;
 import static wallhex.engine.finding.FindingFixtures.endpoint;
 import static wallhex.engine.finding.FindingFixtures.host;
 import static wallhex.engine.finding.FindingFixtures.parameter;
@@ -22,6 +23,26 @@ public class FindingLocationTest {
     @Test
     void shouldRejectBlankHost() {
       assertThatThrownBy(() -> host(" ")).isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  class Cookie {
+
+    @Test
+    void shouldEqualSameHostIgnoringCase() {
+      assertThat(cookie("App.Test", "id")).isEqualTo(cookie("app.test", "id"));
+    }
+
+    @Test
+    void shouldDifferByNameCase() {
+      assertThat(cookie("app.test", "ID")).isNotEqualTo(cookie("app.test", "id"));
+    }
+
+    @Test
+    void shouldRejectBlankName() {
+      assertThatThrownBy(() -> cookie("app.test", " "))
+          .isInstanceOf(IllegalArgumentException.class);
     }
   }
 

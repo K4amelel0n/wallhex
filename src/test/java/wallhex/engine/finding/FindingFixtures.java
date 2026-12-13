@@ -24,6 +24,10 @@ final class FindingFixtures {
     return new FindingLocation.Host(host);
   }
 
+  static FindingLocation.Cookie cookie(String host, String name) {
+    return new FindingLocation.Cookie(host, name);
+  }
+
   static FindingLocation.Endpoint endpoint(String method, String path) {
     return new FindingLocation.Endpoint(new EndpointKey(method, path));
   }
