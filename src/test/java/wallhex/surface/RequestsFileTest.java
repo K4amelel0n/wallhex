@@ -65,6 +65,15 @@ public class RequestsFileTest {
 
       assertTrue(Files.exists(file));
     }
+
+    @Test
+    void shouldWriteGivenRequestsInOrder() throws IOException {
+      Path file = dir.resolve("requests.json");
+
+      RequestsFile.write(List.of(SCRIPT, LOGIN), file);
+
+      assertEquals(List.of(SCRIPT, LOGIN), RequestsFile.read(file));
+    }
   }
 
   @Nested

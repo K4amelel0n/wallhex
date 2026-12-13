@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
+import wallhex.auth.Session;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.crawler.capture.ClickEffect;
 import wallhex.crawler.capture.ClickOutcome;
@@ -75,11 +78,45 @@ public class PlaywrightBrowserTest {
         playwrightStatic.when(Playwright::create).thenReturn(playwright);
         when(playwright.chromium()).thenReturn(chromium);
         when(chromium.launch()).thenReturn(browser);
-        when(browser.newContext()).thenThrow(new PlaywrightException("context failed"));
+        when(browser.newContext(any(Browser.NewContextOptions.class)))
+            .thenThrow(new PlaywrightException("context failed"));
 
         assertThrows(PlaywrightException.class, PlaywrightBrowser::new);
 
         verify(playwright).close();
+      }
+    }
+
+    @Test
+    void shouldSendSessionCookies() throws IOException {
+      HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+      server.createContext(
+          "/",
+          exchange -> {
+            String cookie = exchange.getRequestHeaders().getFirst("Cookie");
+            byte[] body = ("<p id=\"cookie\">" + cookie + "</p>").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+              out.write(body);
+            }
+          });
+      server.start();
+      String storageState =
+          """
+          {"cookies": [{"name": "sid", "value": "abc", "domain": "127.0.0.1", "path": "/",
+            "expires": -1, "httpOnly": false, "secure": false, "sameSite": "Lax"}],
+           "origins": []}
+          """;
+      Session session = new Session(storageState, List.of(), Optional.empty());
+
+      try (PlaywrightBrowser browser =
+          new PlaywrightBrowser(BrowserConfig.defaults(), Optional.of(session))) {
+        browser.navigate("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+
+        assertEquals("sid=abc", browser.page().locator("#cookie").textContent());
+      } finally {
+        server.stop(0);
       }
     }
   }
