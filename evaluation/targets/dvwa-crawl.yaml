@@ -10,6 +10,9 @@ crawling:
   maxDepth: 5
   maxStates: 200
   maxDuration: PT10M
+  # Defaults plus forms that break the session: setup.php resets the database,
+  # the CSRF page changes the admin password.
+  excludedKeywords: [logout, sign out, delete, remove, wyloguj, usuń, setup, reset, change, csrf]
 
 browser:
   clickTimeout: PT2S
@@ -17,3 +20,15 @@ browser:
 
 output:
   requestsFile: evaluation/results/dvwa/wallhex-requests.json
+
+auth:
+  loginUrl: http://localhost:4280/login.php
+  loggedInIndicator: "a[href='logout.php']"
+  usernameSelector: "input[name=username]"
+  passwordSelector: "input[name=password]"
+  submitSelector: "input[name=Login]"
+  crawlAs: admin
+  accounts:
+    - id: admin
+      username: admin
+      password: password
