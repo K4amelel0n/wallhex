@@ -51,6 +51,7 @@ class ConfigFileTest {
                 overlayDismissSelectors: [".banner .close"]
               output:
                 requestsFile: out/requests.json
+                archivePrevious: false
               """);
 
       WallhexConfig config = ConfigFile.load(file);
@@ -73,6 +74,23 @@ class ConfigFileTest {
                   Set.of("app.test", "api.app.test"),
                   List.of(".banner .close")));
       assertThat(config.requestsFile()).isEqualTo(Path.of("out/requests.json"));
+      assertThat(config.archivePrevious()).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(booleans = {true, false})
+    void shouldReadArchivePrevious(boolean archivePrevious) throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              output:
+                archivePrevious: %s
+              """
+                  .formatted(archivePrevious));
+
+      assertThat(ConfigFile.load(file).archivePrevious()).isEqualTo(archivePrevious);
     }
 
     @Test
@@ -97,6 +115,7 @@ class ConfigFileTest {
       assertThat(config.browser())
           .isEqualTo(BrowserConfig.defaults().withWaitHosts(Set.of("app.test")));
       assertThat(config.requestsFile()).isEqualTo(ConfigFile.DEFAULT_REQUESTS_FILE);
+      assertThat(config.archivePrevious()).isTrue();
     }
 
     @Test
