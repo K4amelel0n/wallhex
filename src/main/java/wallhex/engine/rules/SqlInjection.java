@@ -33,15 +33,23 @@ public class SqlInjection extends Rule {
       List.of(
           new BooleanPair(" AND 1=1", " AND 1=2"), new BooleanPair("' AND '1'='1", "' AND '1'='2"));
 
-  private static final List<TimePair> TIME_PAIRS =
+  private static final List<Prefix> TIME_PREFIXES =
       List.of(
-          new TimePair("MySQL", "' AND SLEEP(5)-- ", "' AND SLEEP(0)-- "),
-          new TimePair("PostgreSQL", "'; SELECT pg_sleep(5)-- ", "'; SELECT pg_sleep(0)-- "),
-          new TimePair("MSSQL", "'; WAITFOR DELAY '0:0:5'-- ", "'; WAITFOR DELAY '0:0:0'-- "),
-          new TimePair(
+          new Prefix("AND", "' AND ", "-- "),
+          new Prefix("OR", "' OR ", "-- "),
+          new Prefix("stacked", "'; SELECT 1 WHERE ", "-- "));
+
+  private static final List<Engine> TIME_ENGINES =
+      List.of(
+          new Engine("MySQL", "SLEEP(5)", "SLEEP(0)"),
+          new Engine(
+              "PostgreSQL",
+              "(SELECT 1 FROM pg_sleep(5)) IS NOT NULL",
+              "(SELECT 1 FROM pg_sleep(0)) IS NOT NULL"),
+          new Engine(
               "SQLite",
-              "' AND LIKE('A',HEX(RANDOMBLOB(500000000)))-- ",
-              "' AND LIKE('A',HEX(RANDOMBLOB(0)))-- "));
+              "1337=LIKE('A',HEX(RANDOMBLOB(100000000)))",
+              "1337=LIKE('A',HEX(RANDOMBLOB(0)))"));
 
   private static final double BODY_LENGTH_TOLERANCE = 0.05;
 
@@ -118,26 +126,34 @@ public class SqlInjection extends Rule {
   public void timeBased(Sample sample, InsertionPoint point)
       throws IOException, InterruptedException {
 
-    Exchange baseline = sample.baseline();
-    for (TimePair pair : TIME_PAIRS) {
-      if (checkTimeBased(pair, point, baseline)) {
-        return;
+    for (Prefix prefix : TIME_PREFIXES) {
+      for (Engine engine : TIME_ENGINES) {
+        if (checkTimeBased(prefix, engine, point)) {
+          return;
+        }
       }
     }
   }
 
-  private boolean checkTimeBased(TimePair pair, InsertionPoint point, Exchange baseline)
+  private boolean checkTimeBased(Prefix prefix, Engine engine, InsertionPoint point)
       throws IOException, InterruptedException {
     String value = point.originalValue();
-    Exchange delayed =
-        http().send(point.request(), Mutation.setParam(point, value + pair.delayPayload()));
+    String delayPayload = prefix.apply(engine.slowCondition());
+    String controlPayload = prefix.apply(engine.fastCondition());
+    Exchange delayed = http().send(point.request(), Mutation.setParam(point, value + delayPayload));
     Exchange control =
-        http().send(point.request(), Mutation.setParam(point, value + pair.controlPayload()));
+        http().send(point.request(), Mutation.setParam(point, value + controlPayload));
     if (isDelayed(delayed) && !isDelayed(control)) {
       report(
           new FindingLocation.Parameter(point.key()),
           delayed,
-          "Time-based SQL injection (" + pair.engine() + ") with \"" + pair.delayPayload() + "\"",
+          "Time-based SQL injection ("
+              + engine.name()
+              + ", "
+              + prefix.name()
+              + ") with \""
+              + delayPayload
+              + "\"",
           0.8);
       return true;
     }
@@ -164,5 +180,11 @@ public class SqlInjection extends Rule {
 
   private record BooleanPair(String whenTrue, String whenFalse) {}
 
-  private record TimePair(String engine, String delayPayload, String controlPayload) {}
+  private record Prefix(String name, String before, String after) {
+    String apply(String condition) {
+      return before + condition + after;
+    }
+  }
+
+  private record Engine(String name, String slowCondition, String fastCondition) {}
 }
