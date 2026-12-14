@@ -1,0 +1,46 @@
+# wallhex-bench
+
+Intentionally vulnerable web app with a known list of vulnerabilities (`ground-truth.yaml`), used to measure Wallhex precision and recall. Run it only locally; never expose it to a network.
+
+The app is a small shop (products, users, orders); every vulnerability lives in a place a shop would have it.
+
+Issue: #72. Architecture: decision 024.
+
+## Run
+
+With Docker, from the repository root:
+
+```sh
+docker compose -f evaluation/docker-compose.yml --profile bench up --build wallhex-bench
+```
+
+HTTP on http://localhost:5080, HTTPS (self-signed) on https://localhost:5443. The `bench-db` service (PostgreSQL) starts with it; the app waits for its healthcheck.
+
+The database is created from `db/init.sql` only on the first start of the `bench-db` container. After changing the file, recreate it: `docker compose -f evaluation/docker-compose.yml --profile bench down -v`, then `up` again.
+
+Accounts: `alice` / `alice-password`, `bob` / `bob-password`.
+
+Without Docker (needs a PostgreSQL loaded with `db/init.sql` and the `PG*` environment variables):
+
+```sh
+npm install
+npm run cert
+npm start
+```
+
+HTTP on http://localhost:8080, HTTPS on https://localhost:8443.
+
+## TypeScript
+
+Node (22.18 or later) runs the `.ts` files directly with type stripping (https://nodejs.org/api/typescript.html); there is no build step. `npm run typecheck` runs `tsc` without emitting files. Only erasable syntax is allowed (no `enum`, no `namespace`), relative imports end with `.ts`, and type-only imports use `import type`. Browser scripts in `public/js/` stay plain JavaScript.
+
+## Layout
+
+- `server.ts`: Express app, session, HTTP and HTTPS listeners
+- `security-headers.ts`: security headers sent on every response by default
+- `db.ts`: PostgreSQL pool (connection from `PG*` environment variables)
+- `html.ts`: `page()` and `escapeHtml()`
+- `db/init.sql`: schema, seed data and the `bench_app` role (SELECT only)
+- `public/`: static files; page scripts go to `public/js/`, because the CSP (`default-src 'self'`) blocks inline scripts
+- `services/`: database queries per table (`products.ts`, `orders.ts`, `users.ts`); the vulnerable query and its safe twin sit next to each other
+- `routes/`: one router per category; each route picks a service function and decides what the response reveals
