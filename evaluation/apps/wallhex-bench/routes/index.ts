@@ -5,7 +5,7 @@ import { page } from '../html.ts';
 const router = Router();
 
 router.get('/', (req: Request, res: Response) => {
-  res.send(page('wallhex-bench', '<ul><li><a href="/sqli">SQL injection</a></li></ul>'));
+  res.send(page('wallhex-bench', '<ul><li><a href="/sqli">SQL injection</a></li><li><a href="/cookies">Cookies</a></li></ul>'));
 });
 
 export default router;

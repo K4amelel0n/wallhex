@@ -50,6 +50,8 @@ Node (22.18 or later) runs the `.ts` files directly with type stripping (https:/
 | `vulnerable` | `true` or `false` | - |
 | `techniques` | optional, SQLi only: the techniques that can detect it in this app, whatever Wallhex supports today (`error`, `boolean`, `time`) | the `evidence` text |
 
+Cookie findings carry only the host and the cookie name (`location.level` is `cookie`), so `COOKIE` entries are matched by `param` (the cookie name) and `vulnType`; their `path` only says which page sets the cookie. Each cookie has one entry per cookie rule (`COOKIE_WITHOUT_HTTPONLY`, `COOKIE_WITHOUT_SAMESITE`, `COOKIE_WITHOUT_SECURE`), so a finding for a flag the cookie does have counts as an FP. `theme` (read by page JavaScript, so it cannot be HttpOnly) and `ad_partner` (`SameSite=None; Secure`, a valid cross-site setting) are not vulnerable: findings on them show that the rules do not tell sensitive from non-sensitive cookies.
+
 A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
 
 ## Layout
