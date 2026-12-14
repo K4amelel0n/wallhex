@@ -8,6 +8,7 @@ import wallhex.engine.finding.FindingLocation;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
+import wallhex.engine.model.EndpointKey;
 import wallhex.engine.model.Sample;
 import wallhex.engine.rule.Passive;
 import wallhex.engine.rule.Rule;
@@ -30,7 +31,7 @@ public class MissingSecurityHeaders extends Rule {
       return;
     }
 
-    FindingLocation location = new FindingLocation.Host(exchange.request().uri().getHost());
+    FindingLocation location = new FindingLocation.Endpoint(EndpointKey.of(sample.request()));
     report(location, exchange, "Missing: " + String.join(", ", missing), CONFIDENCE);
   }
 

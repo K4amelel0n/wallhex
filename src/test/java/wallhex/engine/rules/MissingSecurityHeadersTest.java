@@ -17,6 +17,7 @@ import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
+import wallhex.engine.model.EndpointKey;
 import wallhex.engine.model.Sample;
 import wallhex.engine.rule.RuleRegistry;
 
@@ -126,17 +127,29 @@ public class MissingSecurityHeadersTest {
     }
 
     @Test
-    void shouldReportOncePerHost() {
+    void shouldReportOncePerEndpoint() {
       Map<String, List<String>> headers = Map.of("content-type", List.of("text/html"));
 
       rule.check(sample("http://app.test/a", 200, headers));
       rule.check(sample("http://app.test/b", 200, headers));
-      rule.check(sample("http://other.test/", 200, headers));
 
       assertThat(reporter.findings())
           .extracting(Finding::location)
           .containsExactlyInAnyOrder(
-              new FindingLocation.Host("app.test"), new FindingLocation.Host("other.test"));
+              new FindingLocation.Endpoint(new EndpointKey("GET", "/a")),
+              new FindingLocation.Endpoint(new EndpointKey("GET", "/b")));
+    }
+
+    @Test
+    void shouldMergeRepeatedRequestsToSameEndpoint() {
+      Map<String, List<String>> headers = Map.of("content-type", List.of("text/html"));
+
+      rule.check(sample("http://app.test/a", 200, headers));
+      rule.check(sample("http://app.test/a", 200, headers));
+
+      assertThat(reporter.findings())
+          .extracting(Finding::location)
+          .containsExactly(new FindingLocation.Endpoint(new EndpointKey("GET", "/a")));
     }
   }
 }
