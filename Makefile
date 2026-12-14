@@ -2,6 +2,7 @@ TARGET ?= juice-shop
 
 JUICE_SHOP_PORT ?= 3001
 DVWA_PORT ?= 4280
+BENCH_HTTP_PORT ?= 5080
 
 ifeq ($(TARGET),juice-shop)
   TARGET_URL := http://localhost:$(JUICE_SHOP_PORT)
@@ -11,8 +12,12 @@ else ifeq ($(TARGET),dvwa)
   TARGET_URL := http://localhost:$(DVWA_PORT)
   ZAP_TARGET_URL := http://dvwa
   TARGET_SERVICE := dvwa
+else ifeq ($(TARGET),wallhex-bench)
+  TARGET_URL := http://localhost:$(BENCH_HTTP_PORT)
+  ZAP_TARGET_URL := http://wallhex-bench:8080
+  TARGET_SERVICE := wallhex-bench
 else
-  $(error Unknown TARGET '$(TARGET)', use juice-shop or dvwa)
+  $(error Unknown TARGET '$(TARGET)', use juice-shop, dvwa or wallhex-bench)
 endif
 
 EVAL_DIR := evaluation
@@ -27,10 +32,10 @@ ZAP_HAR := $(ZAP_DIR)/client-spider.har
 COMPARISON := $(RESULTS_DIR)/comparison.txt
 
 EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
-	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) \
+	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) BENCH_HTTP_PORT=$(BENCH_HTTP_PORT) \
 	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
 
-.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa crawl retest zap zap-scan compare eval
+.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa setup-wallhex-bench crawl retest zap zap-scan compare eval
 
 
 start:
@@ -54,6 +59,9 @@ setup-juice-shop:
 
 setup-dvwa:
 	sh $(EVAL_DIR)/scripts/dvwa-setup.sh $(TARGET_URL)
+
+setup-wallhex-bench:
+	@:
 
 crawl: eval-up
 	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.App -Dexec.args="--config $(CRAWL_CONFIG)"

@@ -1,0 +1,31 @@
+# Wallhex config for wallhex-bench, the ground-truth app (evaluation/apps/wallhex-bench).
+# Keys left out fall back to the defaults in CrawlingConfig and BrowserConfig.
+# Durations are ISO-8601 (PT5M = 5 minutes, PT2S = 2 seconds).
+
+target:
+  # HTTP listener, BENCH_HTTP_PORT in docker-compose.yml (default 5080).
+  # The HTTPS listener (5443) needs Wallhex to accept a self-signed certificate (#72).
+  url: http://localhost:5080
+
+# crawl then test; wallhex-bench-crawl.yaml and wallhex-bench-test.yaml run one stage each.
+stages: [crawl, test]
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT5M
+  # excludedKeywords left out: the bench has no forms that change data.
+
+browser:
+  clickTimeout: PT2S
+  # The bench has no cookie banner.
+  overlayDismissSelectors: []
+
+output:
+  requestsFile: evaluation/results/wallhex-bench/wallhex-requests.json
+
+engine:
+  # requestsFile left out: it is only for test-only runs (wallhex-bench-test.yaml).
+  findingsFile: evaluation/results/wallhex-bench/findings.json
+
+# auth left out: the bench has no login yet (added with the IDOR endpoints, #72).

@@ -1,0 +1,19 @@
+# Wallhex config for wallhex-bench: crawl only.
+# Same crawl settings as wallhex-bench.yaml; the tests do not run.
+
+target:
+  url: http://localhost:5080
+
+stages: [crawl]
+
+crawling:
+  maxDepth: 5
+  maxStates: 200
+  maxDuration: PT5M
+
+browser:
+  clickTimeout: PT2S
+  overlayDismissSelectors: []
+
+output:
+  requestsFile: evaluation/results/wallhex-bench/wallhex-requests.json
