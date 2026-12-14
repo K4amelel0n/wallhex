@@ -1,0 +1,76 @@
+entries:
+  - id: sqli-error
+    method: GET
+    path: /sqli/error
+    param: name
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [error, boolean, time]
+
+  - id: sqli-error-safe
+    method: GET
+    path: /sqli/error/safe
+    param: name
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-boolean
+    method: GET
+    path: /sqli/boolean
+    param: id
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [boolean, time]
+
+  - id: sqli-boolean-safe
+    method: GET
+    path: /sqli/boolean/safe
+    param: id
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-blind
+    method: POST
+    path: /sqli/blind
+    param: name
+    location: FORM
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [time]
+
+  - id: sqli-blind-safe
+    method: POST
+    path: /sqli/blind/safe
+    param: name
+    location: FORM
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-json
+    method: POST
+    path: /sqli/json
+    param: q
+    location: JSON
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [error, boolean, time]
+
+  - id: sqli-json-safe
+    method: POST
+    path: /sqli/json/safe
+    param: q
+    location: JSON
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false

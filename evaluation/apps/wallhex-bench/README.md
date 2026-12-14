@@ -34,6 +34,24 @@ HTTP on http://localhost:8080, HTTPS on https://localhost:8443.
 
 Node (22.18 or later) runs the `.ts` files directly with type stripping (https://nodejs.org/api/typescript.html); there is no build step. `npm run typecheck` runs `tsc` without emitting files. Only erasable syntax is allowed (no `enum`, no `namespace`), relative imports end with `.ts`, and type-only imports use `import type`. Browser scripts in `public/js/` stay plain JavaScript.
 
+## Ground truth
+
+`ground-truth.yaml` lists every tested point of the app, vulnerable or not. It is written by hand and changes together with the routes. Entries are ordered by category (the `id` prefix: `sqli-`, `xss-`, ...).
+
+| Field | Values | Matches in `findings.json` |
+|---|---|---|
+| `id` | unique; the safe twin ends with `-safe` | - |
+| `method` | `GET`, `POST`, ... | `location.method` |
+| `path` | path as Wallhex normalizes it (digit-only segments become `{id}`) | `location.path` |
+| `param` | parameter name; for a cookie entry the cookie name | `location.name` |
+| `location` | `QUERY`, `FORM`, `JSON`, `HEADER`, `COOKIE`, `PATH` (Wallhex `Location`) | `location.parameterIn` |
+| `scheme` | `http`, `https` or `any` (the same routes answer on both listeners) | the scheme of `request.uri` |
+| `vulnType` | a Wallhex `VulnType` name | `type` |
+| `vulnerable` | `true` or `false` | - |
+| `techniques` | optional, SQLi only: the techniques that can detect it in this app, whatever Wallhex supports today (`error`, `boolean`, `time`) | the `evidence` text |
+
+A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
+
 ## Layout
 
 - `server.ts`: Express app, session, HTTP and HTTPS listeners
