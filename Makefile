@@ -30,12 +30,16 @@ TEST_CONFIG := $(EVAL_DIR)/targets/$(TARGET)-test.yaml
 WALLHEX_REQUESTS := $(RESULTS_DIR)/wallhex-requests.json
 ZAP_HAR := $(ZAP_DIR)/client-spider.har
 COMPARISON := $(RESULTS_DIR)/comparison.txt
+GROUND_TRUTH := $(EVAL_DIR)/apps/$(TARGET)/ground-truth.yaml
+FINDINGS := $(RESULTS_DIR)/findings.json
+SCORE := $(RESULTS_DIR)/score.txt
+TARGET_SCHEME := $(firstword $(subst :, ,$(TARGET_URL)))
 
 EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
 	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) BENCH_HTTP_PORT=$(BENCH_HTTP_PORT) \
 	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
 
-.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa setup-wallhex-bench crawl retest zap zap-scan compare eval
+.PHONY: start test eval-up eval-down setup-juice-shop setup-dvwa setup-wallhex-bench crawl retest zap zap-scan compare score eval
 
 
 start:
@@ -87,6 +91,11 @@ compare:
 	@test -f $(WALLHEX_REQUESTS) || { echo "Missing $(WALLHEX_REQUESTS), run: make crawl TARGET=$(TARGET)"; exit 1; }
 	@test -f $(ZAP_HAR) || { echo "Missing $(ZAP_HAR), run: make zap TARGET=$(TARGET)"; exit 1; }
 	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.evaluation.Compare -Dexec.args="$(WALLHEX_REQUESTS) $(ZAP_HAR) $(COMPARISON)"
+
+score:
+	@test -f $(GROUND_TRUTH) || { echo "Missing $(GROUND_TRUTH), only targets with a ground truth can be scored"; exit 1; }
+	@test -f $(FINDINGS) || { echo "Missing $(FINDINGS), run: make retest TARGET=$(TARGET)"; exit 1; }
+	sh ./mvnw -q compile exec:java -Dexec.mainClass=wallhex.evaluation.Score -Dexec.args="$(GROUND_TRUTH) $(FINDINGS) $(SCORE) $(TARGET_SCHEME)"
 
 eval:
 	$(MAKE) crawl
