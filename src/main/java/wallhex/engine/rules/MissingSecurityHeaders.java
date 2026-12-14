@@ -1,13 +1,16 @@
 package wallhex.engine.rules;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import wallhex.engine.finding.FindingLocation;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
+import wallhex.engine.model.EndpointKey;
 import wallhex.engine.model.Sample;
 import wallhex.engine.rule.Passive;
 import wallhex.engine.rule.Rule;
@@ -16,6 +19,20 @@ import wallhex.engine.rule.Rule;
 public class MissingSecurityHeaders extends Rule {
 
   private static final double CONFIDENCE = 1.0;
+
+  private static final Set<String> REFERRER_POLICIES =
+      Set.of(
+          "no-referrer",
+          "no-referrer-when-downgrade",
+          "same-origin",
+          "origin",
+          "strict-origin",
+          "origin-when-cross-origin",
+          "strict-origin-when-cross-origin",
+          "unsafe-url");
+
+  private static final Set<String> WEAK_REFERRER_POLICIES =
+      Set.of("unsafe-url", "no-referrer-when-downgrade");
 
   @Passive
   public void check(Sample sample) {
@@ -30,7 +47,7 @@ public class MissingSecurityHeaders extends Rule {
       return;
     }
 
-    FindingLocation location = new FindingLocation.Host(exchange.request().uri().getHost());
+    FindingLocation location = new FindingLocation.Endpoint(EndpointKey.of(sample.request()));
     report(location, exchange, "Missing: " + String.join(", ", missing), CONFIDENCE);
   }
 
@@ -52,7 +69,23 @@ public class MissingSecurityHeaders extends Rule {
     if (!headers.containsKey("x-frame-options") && !csp.contains("frame-ancestors")) {
       missing.add("X-Frame-Options");
     }
+    String referrerPolicy = effectiveReferrerPolicy(headers);
+    if (referrerPolicy.isEmpty()) {
+      missing.add("Referrer-Policy");
+    } else if (WEAK_REFERRER_POLICIES.contains(referrerPolicy)) {
+      missing.add("Referrer-Policy=" + referrerPolicy);
+    }
     return missing;
+  }
+
+  private String effectiveReferrerPolicy(Map<String, List<String>> headers) {
+    List<String> tokens =
+        headers.getOrDefault("referrer-policy", List.of()).stream()
+            .flatMap(value -> Arrays.stream(value.split(",")))
+            .map(token -> token.trim().toLowerCase(Locale.ROOT))
+            .filter(REFERRER_POLICIES::contains)
+            .toList();
+    return tokens.isEmpty() ? "" : tokens.getLast();
   }
 
   private String firstValue(Map<String, List<String>> headers, String name) {

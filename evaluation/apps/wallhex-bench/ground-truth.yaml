@@ -347,6 +347,14 @@ entries:
     vulnType: MISSING_SECURITY_HEADERS
     vulnerable: true
 
+  - id: headers-partners
+    method: GET
+    path: /headers/partners
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
   - id: headers-store-info
     method: GET
     path: /headers/store-info
