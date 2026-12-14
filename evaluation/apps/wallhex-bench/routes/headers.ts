@@ -23,6 +23,7 @@ const INFO_PAGES: InfoPage[] = [
   },
   { path: '/headers/careers', title: 'Careers', overrides: { 'X-Frame-Options': null } },
   { path: '/headers/privacy', title: 'Privacy', overrides: { 'Referrer-Policy': null } },
+  { path: '/headers/partners', title: 'Partners', overrides: { 'Referrer-Policy': 'unsafe-url' } },
 ];
 
 function applyOverrides(res: Response, overrides: HeaderOverrides): void {
