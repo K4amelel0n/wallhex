@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.finding.Finding;
 import wallhex.engine.finding.FindingLocation;
@@ -28,7 +30,8 @@ public class MissingSecurityHeadersTest {
           "content-type", List.of("text/html; charset=utf-8"),
           "content-security-policy", List.of("default-src 'self'"),
           "x-content-type-options", List.of("nosniff"),
-          "x-frame-options", List.of("DENY"));
+          "x-frame-options", List.of("DENY"),
+          "referrer-policy", List.of("no-referrer"));
 
   private final Reporter reporter = new Reporter();
   private final MissingSecurityHeaders rule = new MissingSecurityHeaders();
@@ -84,7 +87,8 @@ public class MissingSecurityHeadersTest {
       assertThat(reporter.findings())
           .singleElement()
           .extracting(Finding::evidence)
-          .isEqualTo("Missing: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options");
+          .isEqualTo(
+              "Missing: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options, Referrer-Policy");
     }
 
     @Test
@@ -104,6 +108,56 @@ public class MissingSecurityHeadersTest {
     void shouldAcceptFrameAncestorsInsteadOfXFrameOptions() {
       Map<String, List<String>> headers = without("x-frame-options");
       headers.put("content-security-policy", List.of("frame-ancestors 'none'"));
+
+      rule.check(sample("http://app.test/", 200, headers));
+
+      assertThat(reporter.findings()).isEmpty();
+    }
+
+    @Test
+    void shouldReportMissingReferrerPolicy() {
+      rule.check(sample("http://app.test/", 200, without("referrer-policy")));
+
+      assertThat(reporter.findings())
+          .singleElement()
+          .extracting(Finding::evidence)
+          .isEqualTo("Missing: Referrer-Policy");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = {
+          "unsafe-url | Missing: Referrer-Policy=unsafe-url",
+          "No-Referrer-When-Downgrade | Missing: Referrer-Policy=no-referrer-when-downgrade",
+          "no-referrer, unsafe-url | Missing: Referrer-Policy=unsafe-url",
+          "unsafe-url, future-policy | Missing: Referrer-Policy=unsafe-url",
+          "future-policy | Missing: Referrer-Policy"
+        })
+    void shouldReportWeakReferrerPolicy(String value, String evidence) {
+      Map<String, List<String>> headers = new HashMap<>(ALL_HEADERS);
+      headers.put("referrer-policy", List.of(value));
+
+      rule.check(sample("http://app.test/", 200, headers));
+
+      assertThat(reporter.findings())
+          .singleElement()
+          .extracting(Finding::evidence)
+          .isEqualTo(evidence);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = {
+          "strict-origin-when-cross-origin",
+          "same-origin",
+          "unsafe-url, strict-origin-when-cross-origin",
+          "strict-origin, future-policy"
+        })
+    void shouldAcceptSafeReferrerPolicy(String value) {
+      Map<String, List<String>> headers = new HashMap<>(ALL_HEADERS);
+      headers.put("referrer-policy", List.of(value));
 
       rule.check(sample("http://app.test/", 200, headers));
 
