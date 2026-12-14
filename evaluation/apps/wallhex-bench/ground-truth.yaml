@@ -1,0 +1,356 @@
+entries:
+  - id: sqli-error
+    method: GET
+    path: /sqli/error
+    param: name
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [error, boolean, time]
+
+  - id: sqli-error-safe
+    method: GET
+    path: /sqli/error/safe
+    param: name
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-boolean
+    method: GET
+    path: /sqli/boolean
+    param: id
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [boolean, time]
+
+  - id: sqli-boolean-safe
+    method: GET
+    path: /sqli/boolean/safe
+    param: id
+    location: QUERY
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-blind
+    method: POST
+    path: /sqli/blind
+    param: name
+    location: FORM
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [time]
+
+  - id: sqli-blind-safe
+    method: POST
+    path: /sqli/blind/safe
+    param: name
+    location: FORM
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: sqli-json
+    method: POST
+    path: /sqli/json
+    param: q
+    location: JSON
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: true
+    techniques: [error, boolean, time]
+
+  - id: sqli-json-safe
+    method: POST
+    path: /sqli/json/safe
+    param: q
+    location: JSON
+    scheme: any
+    vulnType: SQL_INJECTION
+    vulnerable: false
+
+  - id: cookie-cart-id-httponly
+    method: GET
+    path: /cookies/cart
+    param: cart_id
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: true
+
+  - id: cookie-cart-id-samesite
+    method: GET
+    path: /cookies/cart
+    param: cart_id
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-cart-id-secure
+    method: GET
+    path: /cookies/cart
+    param: cart_id
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-wishlist-id-httponly
+    method: GET
+    path: /cookies/wishlist
+    param: wishlist_id
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-wishlist-id-samesite
+    method: GET
+    path: /cookies/wishlist
+    param: wishlist_id
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: true
+
+  - id: cookie-wishlist-id-secure
+    method: GET
+    path: /cookies/wishlist
+    param: wishlist_id
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-checkout-token-httponly
+    method: GET
+    path: /cookies/checkout
+    param: checkout_token
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-checkout-token-samesite
+    method: GET
+    path: /cookies/checkout
+    param: checkout_token
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-checkout-token-secure
+    method: GET
+    path: /cookies/checkout
+    param: checkout_token
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: true
+
+  - id: cookie-currency-pref-httponly
+    method: GET
+    path: /cookies/currency
+    param: currency_pref
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-currency-pref-samesite
+    method: GET
+    path: /cookies/currency
+    param: currency_pref
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: true
+
+  - id: cookie-currency-pref-secure
+    method: GET
+    path: /cookies/currency
+    param: currency_pref
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-customer-ref-httponly
+    method: GET
+    path: /cookies/customer
+    param: customer_ref
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-customer-ref-samesite
+    method: GET
+    path: /cookies/customer
+    param: customer_ref
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-customer-ref-secure
+    method: GET
+    path: /cookies/customer
+    param: customer_ref
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-last-visit-httponly
+    method: GET
+    path: /cookies/last-visit
+    param: last_visit
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-last-visit-samesite
+    method: GET
+    path: /cookies/last-visit
+    param: last_visit
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-last-visit-secure
+    method: GET
+    path: /cookies/last-visit
+    param: last_visit
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-theme-httponly
+    method: GET
+    path: /cookies/theme
+    param: theme
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-theme-samesite
+    method: GET
+    path: /cookies/theme
+    param: theme
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-theme-secure
+    method: GET
+    path: /cookies/theme
+    param: theme
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: cookie-ad-partner-httponly
+    method: GET
+    path: /cookies/ad-partner
+    param: ad_partner
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_HTTPONLY
+    vulnerable: false
+
+  - id: cookie-ad-partner-samesite
+    method: GET
+    path: /cookies/ad-partner
+    param: ad_partner
+    location: COOKIE
+    scheme: any
+    vulnType: COOKIE_WITHOUT_SAMESITE
+    vulnerable: false
+
+  - id: cookie-ad-partner-secure
+    method: GET
+    path: /cookies/ad-partner
+    param: ad_partner
+    location: COOKIE
+    scheme: https
+    vulnType: COOKIE_WITHOUT_SECURE
+    vulnerable: false
+
+  - id: headers-about
+    method: GET
+    path: /headers/about
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false
+
+  - id: headers-contact
+    method: GET
+    path: /headers/contact
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-shipping
+    method: GET
+    path: /headers/shipping
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-returns
+    method: GET
+    path: /headers/returns
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-faq
+    method: GET
+    path: /headers/faq
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-careers
+    method: GET
+    path: /headers/careers
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false
+
+  - id: headers-privacy
+    method: GET
+    path: /headers/privacy
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-store-info
+    method: GET
+    path: /headers/store-info
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false

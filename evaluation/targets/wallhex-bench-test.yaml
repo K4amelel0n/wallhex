@@ -1,0 +1,11 @@
+# Wallhex config for wallhex-bench: tests only, from the requests of an earlier crawl.
+# No browser is started.
+
+target:
+  url: http://localhost:5080
+
+stages: [test]
+
+engine:
+  requestsFile: evaluation/results/wallhex-bench/wallhex-requests.json
+  findingsFile: evaluation/results/wallhex-bench/findings.json

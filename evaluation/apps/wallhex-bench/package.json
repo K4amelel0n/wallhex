@@ -1,0 +1,28 @@
+{
+  "name": "wallhex-bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Intentionally vulnerable ground-truth app for evaluating Wallhex. Local use only.",
+  "type": "module",
+  "main": "server.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "cert": "mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 -keyout certs/key.pem -out certs/cert.pem",
+    "start": "node server.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}
