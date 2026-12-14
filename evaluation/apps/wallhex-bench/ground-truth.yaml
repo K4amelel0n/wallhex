@@ -290,3 +290,67 @@ entries:
     scheme: https
     vulnType: COOKIE_WITHOUT_SECURE
     vulnerable: false
+
+  - id: headers-about
+    method: GET
+    path: /headers/about
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false
+
+  - id: headers-contact
+    method: GET
+    path: /headers/contact
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-shipping
+    method: GET
+    path: /headers/shipping
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-returns
+    method: GET
+    path: /headers/returns
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-faq
+    method: GET
+    path: /headers/faq
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-careers
+    method: GET
+    path: /headers/careers
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false
+
+  - id: headers-privacy
+    method: GET
+    path: /headers/privacy
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: true
+
+  - id: headers-store-info
+    method: GET
+    path: /headers/store-info
+    location: ENDPOINT
+    scheme: any
+    vulnType: MISSING_SECURITY_HEADERS
+    vulnerable: false

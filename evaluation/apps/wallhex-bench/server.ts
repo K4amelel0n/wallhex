@@ -6,6 +6,7 @@ import session from 'express-session';
 import { secureHeaders } from './security-headers.ts';
 import index from './routes/index.ts';
 import cookies from './routes/cookies.ts';
+import headers from './routes/headers.ts';
 import sqli from './routes/sqli.ts';
 
 const HTTP_PORT = Number(process.env.HTTP_PORT ?? 8080);
@@ -33,6 +34,7 @@ app.use(express.static('public'));
 app.use(index);
 app.use(sqli);
 app.use(cookies);
+app.use(headers);
 
 const tls = { key: fs.readFileSync(TLS_KEY), cert: fs.readFileSync(TLS_CERT) };
 

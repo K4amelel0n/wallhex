@@ -43,14 +43,16 @@ Node (22.18 or later) runs the `.ts` files directly with type stripping (https:/
 | `id` | unique; the safe twin ends with `-safe` | - |
 | `method` | `GET`, `POST`, ... | `location.method` |
 | `path` | path as Wallhex normalizes it (digit-only segments become `{id}`) | `location.path` |
-| `param` | parameter name; for a cookie entry the cookie name | `location.name` |
-| `location` | `QUERY`, `FORM`, `JSON`, `HEADER`, `COOKIE`, `PATH` (Wallhex `Location`) | `location.parameterIn` |
+| `param` | parameter name; for a cookie entry the cookie name; left out for `ENDPOINT` entries | `location.name` |
+| `location` | `QUERY`, `FORM`, `JSON`, `HEADER`, `COOKIE`, `PATH` (Wallhex `Location`), or `ENDPOINT` for a finding about the whole response | `location.parameterIn`; `ENDPOINT` matches `location.level: endpoint` |
 | `scheme` | `http`, `https` or `any` (the same routes answer on both listeners) | the scheme of `request.uri` |
 | `vulnType` | a Wallhex `VulnType` name | `type` |
 | `vulnerable` | `true` or `false` | - |
 | `techniques` | optional, SQLi only: the techniques that can detect it in this app, whatever Wallhex supports today (`error`, `boolean`, `time`) | the `evidence` text |
 
 Cookie findings carry only the host and the cookie name (`location.level` is `cookie`), so `COOKIE` entries are matched by `param` (the cookie name) and `vulnType`; their `path` only says which page sets the cookie. Each cookie has one entry per cookie rule (`COOKIE_WITHOUT_HTTPONLY`, `COOKIE_WITHOUT_SAMESITE`, `COOKIE_WITHOUT_SECURE`), so a finding for a flag the cookie does have counts as an FP. `theme` (read by page JavaScript, so it cannot be HttpOnly) and `ad_partner` (`SameSite=None; Secure`, a valid cross-site setting) are not vulnerable: findings on them show that the rules do not tell sensitive from non-sensitive cookies.
+
+Security headers entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. They need the rule to report per endpoint (#84); with `Host` locations they cannot be matched. `/headers/privacy` lacks only `Referrer-Policy`, which the rule does not check today, so it is an expected FN. `/headers/careers` has no `X-Frame-Options` but has `frame-ancestors` in the CSP, so it is safe; `/headers/store-info` is JSON, which the rule does not check.
 
 A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
 
