@@ -1,5 +1,5 @@
 # Wallhex config for DVWA: tests only, from the requests of an earlier crawl (make retest TARGET=dvwa).
-# No browser is started.
+# The browser starts only to log in the second account for the IDOR rule.
 
 target:
   url: http://localhost:4280
@@ -9,3 +9,18 @@ stages: [test]
 engine:
   requestsFile: evaluation/results/dvwa/wallhex-requests.json
   findingsFile: evaluation/results/dvwa/findings.json
+
+auth:
+  loginUrl: http://localhost:4280/login.php
+  loggedInIndicator: "a[href='logout.php']"
+  usernameSelector: "input[name=username]"
+  passwordSelector: "input[name=password]"
+  submitSelector: "input[name=Login]"
+  crawlAs: admin
+  accounts:
+    - id: admin
+      username: admin
+      password: password
+    - id: gordonb
+      username: gordonb
+      password: abc123

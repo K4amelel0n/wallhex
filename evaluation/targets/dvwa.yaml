@@ -41,3 +41,6 @@ auth:
     - id: admin
       username: admin
       password: password
+    - id: gordonb
+      username: gordonb
+      password: abc123
