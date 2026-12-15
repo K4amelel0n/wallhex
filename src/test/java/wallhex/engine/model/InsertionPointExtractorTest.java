@@ -186,6 +186,24 @@ public class InsertionPointExtractorTest {
   class Header {
 
     @Test
+    void shouldSkipConditionalHeaders() {
+      CapturedRequest request =
+          new CapturedRequest(
+              "http://app.test/",
+              "GET",
+              null,
+              "fetch",
+              Map.of(
+                  "if-none-match", "W/\"1\"",
+                  "if-modified-since", "Tue, 15 Dec 2026 10:00:00 GMT",
+                  "x-kept", "1"));
+
+      assertThat(InsertionPointExtractor.extract(request))
+          .extracting(InsertionPoint::name)
+          .containsExactly("x-kept");
+    }
+
+    @Test
     void shouldSkipTransportHeadersCookieAndPseudoHeaders() {
       CapturedRequest request =
           withHeaders(

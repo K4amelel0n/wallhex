@@ -17,7 +17,15 @@ import wallhex.crawler.capture.CapturedRequest;
 public final class Http implements AutoCloseable {
 
   private static final Set<String> SKIPPED_HEADERS =
-      Set.of("host", "content-length", "connection", "expect", "upgrade", "accept-encoding");
+      Set.of(
+          "host",
+          "content-length",
+          "connection",
+          "expect",
+          "upgrade",
+          "accept-encoding",
+          "if-none-match",
+          "if-modified-since");
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
