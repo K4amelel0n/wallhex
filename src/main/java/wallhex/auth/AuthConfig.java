@@ -2,6 +2,7 @@ package wallhex.auth;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public record AuthConfig(
@@ -45,6 +46,10 @@ public record AuthConfig(
         .filter(account -> account.id().equals(crawlAs))
         .findFirst()
         .orElseThrow();
+  }
+
+  public Optional<Account> otherAccount() {
+    return accounts.stream().filter(account -> !account.id().equals(crawlAs)).findFirst();
   }
 
   private static void requireText(String value, String name) {

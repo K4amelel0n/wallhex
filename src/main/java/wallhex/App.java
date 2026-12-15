@@ -3,6 +3,7 @@ package wallhex;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -35,6 +36,7 @@ import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
+import wallhex.engine.rules.Idor;
 import wallhex.engine.rules.MissingSecurityHeaders;
 import wallhex.engine.rules.ReflectedXss;
 import wallhex.engine.rules.SqlInjection;
@@ -53,7 +55,7 @@ public class App {
   private static final String USAGE = "Usage: wallhex --config <file.yaml>";
   private static final long NO_REQUEST_LIMIT = Long.MAX_VALUE;
   private static final OutputArchive ARCHIVE = new OutputArchive(ZoneId.systemDefault());
-  private static final List<Rule> RULES =
+  private static final List<Rule> BASE_RULES =
       List.of(
           new MissingSecurityHeaders(),
           new SqlInjection(),
@@ -82,7 +84,7 @@ public class App {
       List<CapturedRequest> requests =
           config.runs(Stage.CRAWL) ? crawl(config) : readRequests(config.engine());
       if (config.runs(Stage.TEST)) {
-        runTests(config.engine(), config.archivePrevious(), requests);
+        runTests(config, requests);
       }
     } catch (LoginFailedException e) {
       log.error(e.getMessage());
@@ -107,7 +109,8 @@ public class App {
     Path requestsFile = config.requestsFile();
     log.info("Crawling {}", rootUrl);
 
-    Optional<LoginResult> login = config.auth().map(auth -> login(auth, config));
+    Optional<LoginResult> login =
+        config.auth().map(auth -> login(auth, auth.crawlAccount(), config));
     Optional<Session> session = login.map(LoginResult::session);
     List<CapturedRequest> loginRequests = login.map(LoginResult::loginRequests).orElse(List.of());
 
@@ -150,8 +153,7 @@ public class App {
     return requests;
   }
 
-  private static LoginResult login(AuthConfig auth, WallhexConfig config) {
-    Account account = auth.crawlAccount();
+  private static LoginResult login(AuthConfig auth, Account account, WallhexConfig config) {
     log.info("Logging in as {} at {}", account.id(), auth.loginUrl());
     LoginResult login =
         new Authenticator(auth, config.browser().overlayDismissSelectors()).login(account);
@@ -165,23 +167,44 @@ public class App {
     return login;
   }
 
-  private static void runTests(
-      EngineConfig config, boolean archivePrevious, List<CapturedRequest> requests)
+  static List<Rule> rules(WallhexConfig config) {
+    List<Rule> rules = new ArrayList<>(BASE_RULES);
+    otherSession(config).ifPresent(session -> rules.add(new Idor(session)));
+    return List.copyOf(rules);
+  }
+
+  private static Optional<Session> otherSession(WallhexConfig config) {
+    Optional<Account> other = config.auth().flatMap(AuthConfig::otherAccount);
+    if (other.isEmpty()) {
+      log.info("IDOR rule disabled: no second account in auth.accounts");
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(login(config.auth().orElseThrow(), other.get(), config).session());
+    } catch (LoginFailedException e) {
+      log.warn("IDOR rule disabled: {}", e.getMessage());
+      return Optional.empty();
+    }
+  }
+
+  private static void runTests(WallhexConfig wallhexConfig, List<CapturedRequest> requests)
       throws IOException, InterruptedException {
+    EngineConfig config = wallhexConfig.engine();
     List<CapturedRequest> testable = FilteredRequests.from(requests).testable();
     log.info("Testing {} of {} requests", testable.size(), requests.size());
 
+    List<Rule> rules = rules(wallhexConfig);
     Reporter reporter = new Reporter();
     RequestExclusions exclusions =
         new RequestExclusions(config.excludedPathKeywords(), config.excludedMethods());
     int failedTasks;
     try (Http http = new Http(NO_REQUEST_LIMIT)) {
-      RuleRegistry registry = new RuleRegistry(RULES, http, reporter);
+      RuleRegistry registry = new RuleRegistry(rules, http, reporter);
       failedTasks = new TestEngine(registry, exclusions, http).run(testable);
     }
 
     List<Finding> findings = reporter.findings();
-    archivePrevious(archivePrevious, config.findingsFile());
+    archivePrevious(wallhexConfig.archivePrevious(), config.findingsFile());
     FindingsFile.write(findings, config.findingsFile());
     log.info("Findings: {}, failed tasks: {}", findings.size(), failedTasks);
     log.info("Findings saved to {}", config.findingsFile());
