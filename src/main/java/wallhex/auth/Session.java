@@ -16,6 +16,10 @@ public record Session(
     Objects.requireNonNull(authorization, "authorization");
   }
 
+  public static Session anonymous() {
+    return new Session("{}", List.of(), Optional.empty());
+  }
+
   public Map<String, String> httpHeaders() {
     Map<String, String> headers = new LinkedHashMap<>();
     if (!cookies.isEmpty()) {

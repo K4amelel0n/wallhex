@@ -13,6 +13,15 @@ class SessionTest {
   private static final String STORAGE_STATE = "{\"cookies\": [], \"origins\": []}";
 
   @Nested
+  class Anonymous {
+
+    @Test
+    void shouldHaveNoHttpHeaders() {
+      assertThat(Session.anonymous().httpHeaders()).isEmpty();
+    }
+  }
+
+  @Nested
   class HttpHeaders {
 
     @Test

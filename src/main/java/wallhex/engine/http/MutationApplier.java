@@ -26,6 +26,7 @@ final class MutationApplier {
     CapturedRequest target =
         mutation.point() == null ? request : setPoint(request, mutation.point(), mutation.value());
     Map<String, String> headers = new HashMap<>(target.headers());
+    mutation.removedHeaders().forEach(name -> headers.remove(name.toLowerCase(Locale.ROOT)));
     mutation
         .addedHeaders()
         .forEach((name, value) -> headers.put(name.toLowerCase(Locale.ROOT), value));

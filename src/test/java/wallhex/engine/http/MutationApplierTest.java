@@ -3,13 +3,17 @@ package wallhex.engine.http;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import wallhex.auth.Session;
+import wallhex.auth.SessionCookie;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Location;
@@ -27,6 +31,22 @@ public class MutationApplierTest {
   private static CapturedRequest apply(Location location, String name, String value) {
     InsertionPoint point = new InsertionPoint(REQUEST, location, name, "original");
     return MutationApplier.apply(REQUEST, Mutation.setParam(point, value));
+  }
+
+  private static Session session(Optional<String> authorization) {
+    return new Session(
+        "{}", List.of(new SessionCookie("sid", "b", "app.test", "/")), authorization);
+  }
+
+  private static CapturedRequest applySession(Session session) {
+    CapturedRequest request =
+        new CapturedRequest(
+            "http://app.test/",
+            "GET",
+            null,
+            "fetch",
+            Map.of("accept", "application/json", "cookie", "sid=a", "authorization", "Bearer a"));
+    return MutationApplier.apply(request, Mutation.withSession(session));
   }
 
   @Nested
@@ -74,6 +94,38 @@ public class MutationApplierTest {
           MutationApplier.apply(REQUEST, Mutation.addHeader("Content-Type", "text/plain"));
 
       assertThat(applied.headers()).containsEntry("content-type", "text/plain");
+    }
+
+    @Test
+    void shouldReplaceSessionHeaders() {
+      CapturedRequest applied = applySession(session(Optional.of("Bearer b")));
+
+      assertThat(applied.headers())
+          .containsEntry("cookie", "sid=b")
+          .containsEntry("authorization", "Bearer b");
+    }
+
+    @Test
+    void shouldRemoveAuthorizationWhenSessionHasNone() {
+      CapturedRequest applied = applySession(session(Optional.empty()));
+
+      assertThat(applied.headers())
+          .containsEntry("cookie", "sid=b")
+          .doesNotContainKey("authorization");
+    }
+
+    @Test
+    void shouldSendNoSessionHeadersForAnonymousSession() {
+      CapturedRequest applied = applySession(Session.anonymous());
+
+      assertThat(applied.headers()).doesNotContainKeys("cookie", "authorization");
+    }
+
+    @Test
+    void shouldKeepOtherHeadersWhenReplacingSession() {
+      CapturedRequest applied = applySession(Session.anonymous());
+
+      assertThat(applied.headers()).isEqualTo(Map.of("accept", "application/json"));
     }
 
     @Test
