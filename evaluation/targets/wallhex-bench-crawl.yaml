@@ -17,3 +17,17 @@ browser:
 
 output:
   requestsFile: evaluation/results/wallhex-bench/wallhex-requests.json
+
+auth:
+  loginUrl: http://localhost:5080/login
+  loggedInIndicator: "a[href='/logout']"
+  usernameSelector: "input[name=username]"
+  passwordSelector: "input[name=password]"
+  crawlAs: alice
+  accounts:
+    - id: alice
+      username: alice
+      password: alice-password
+    - id: bob
+      username: bob
+      password: bob-password
