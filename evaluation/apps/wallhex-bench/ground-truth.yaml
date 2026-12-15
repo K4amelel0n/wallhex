@@ -75,6 +75,114 @@ entries:
     vulnType: SQL_INJECTION
     vulnerable: false
 
+  - id: xss-reflected-text
+    method: GET
+    path: /xss/reflected/text
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: true
+
+  - id: xss-reflected-text-safe
+    method: GET
+    path: /xss/reflected/text/safe
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-attribute
+    method: GET
+    path: /xss/reflected/attribute
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: true
+
+  - id: xss-reflected-attribute-safe
+    method: GET
+    path: /xss/reflected/attribute/safe
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-attribute-single
+    method: GET
+    path: /xss/reflected/attribute-single
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: true
+
+  - id: xss-reflected-attribute-single-safe
+    method: GET
+    path: /xss/reflected/attribute-single/safe
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-partial
+    method: GET
+    path: /xss/reflected/partial
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: true
+
+  - id: xss-reflected-partial-safe
+    method: GET
+    path: /xss/reflected/partial/safe
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-script
+    method: GET
+    path: /xss/reflected/script
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: true
+
+  - id: xss-reflected-script-safe
+    method: GET
+    path: /xss/reflected/script/safe
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-json
+    method: GET
+    path: /xss/reflected/json
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
+  - id: xss-reflected-plain
+    method: GET
+    path: /xss/reflected/plain
+    param: q
+    location: QUERY
+    scheme: any
+    vulnType: REFLECTED_XSS
+    vulnerable: false
+
   - id: cookie-cart-id-httponly
     method: GET
     path: /cookies/cart

@@ -36,6 +36,7 @@ import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
 import wallhex.engine.rules.MissingSecurityHeaders;
+import wallhex.engine.rules.ReflectedXss;
 import wallhex.engine.rules.SqlInjection;
 import wallhex.engine.rules.cookies.CookieWithoutHttpOnly;
 import wallhex.engine.rules.cookies.CookieWithoutSameSite;
@@ -56,6 +57,7 @@ public class App {
       List.of(
           new MissingSecurityHeaders(),
           new SqlInjection(),
+          new ReflectedXss(),
           new CookieWithoutSecure(),
           new CookieWithoutHttpOnly(),
           new CookieWithoutSameSite());

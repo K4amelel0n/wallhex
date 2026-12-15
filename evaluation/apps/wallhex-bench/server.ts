@@ -8,6 +8,7 @@ import index from './routes/index.ts';
 import cookies from './routes/cookies.ts';
 import headers from './routes/headers.ts';
 import sqli from './routes/sqli.ts';
+import xss from './routes/xss.ts';
 
 const HTTP_PORT = Number(process.env.HTTP_PORT ?? 8080);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 8443);
@@ -33,6 +34,7 @@ app.use(
 app.use(express.static('public'));
 app.use(index);
 app.use(sqli);
+app.use(xss);
 app.use(cookies);
 app.use(headers);
 
