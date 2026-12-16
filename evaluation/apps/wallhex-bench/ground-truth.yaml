@@ -494,3 +494,67 @@ entries:
     scheme: any
     vulnType: IDOR
     vulnerable: false
+
+  - id: cors-account
+    method: GET
+    path: /api/account
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION_WITH_CREDENTIALS
+    vulnerable: true
+
+  - id: cors-preferences
+    method: GET
+    path: /api/account/preferences
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION
+    vulnerable: true
+
+  - id: cors-catalog
+    method: GET
+    path: /api/catalog
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION
+    vulnerable: true
+
+  - id: cors-wishlist
+    method: GET
+    path: /api/account/wishlist
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION_WITH_CREDENTIALS
+    vulnerable: true
+
+  - id: cors-account-safe
+    method: GET
+    path: /api/account/safe
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION
+    vulnerable: false
+
+  - id: cors-account-credentials-safe
+    method: GET
+    path: /api/account/safe
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION_WITH_CREDENTIALS
+    vulnerable: false
+
+  - id: cors-addresses-safe
+    method: GET
+    path: /api/account/addresses
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION
+    vulnerable: false
+
+  - id: cors-addresses-credentials-safe
+    method: GET
+    path: /api/account/addresses
+    location: ENDPOINT
+    scheme: any
+    vulnType: CORS_MISCONFIGURATION_WITH_CREDENTIALS
+    vulnerable: false
