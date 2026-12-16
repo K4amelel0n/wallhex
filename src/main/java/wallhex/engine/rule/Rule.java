@@ -23,13 +23,21 @@ public abstract class Rule {
   }
 
   protected void report(Finding finding) {
-
     reporter.report(finding);
   }
 
   protected void report(
       FindingLocation location, Exchange exchange, String evidence, double confidence) {
-    reporter.report(new Finding(type(), location, exchange, evidence, confidence));
+    report(type(), location, exchange, evidence, confidence);
+  }
+
+  protected void report(
+      VulnType type,
+      FindingLocation location,
+      Exchange exchange,
+      String evidence,
+      double confidence) {
+    reporter.report(new Finding(type, location, exchange, evidence, confidence));
   }
 
   VulnType type() {

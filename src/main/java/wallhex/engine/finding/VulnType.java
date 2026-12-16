@@ -27,8 +27,15 @@ public enum VulnType {
       942,
       OwaspCategory.A02,
       Severity.MEDIUM,
-      "Allow only trusted origins in Access-Control-Allow-Origin and never reflect the request"
-          + " Origin together with credentials."),
+      "Allow only an explicit list of trusted origins in Access-Control-Allow-Origin; do not"
+          + " send a wildcard or reflect the request Origin on responses with private data."),
+  CORS_MISCONFIGURATION_WITH_CREDENTIALS(
+      "CORS misconfiguration with credentials",
+      942,
+      OwaspCategory.A02,
+      Severity.HIGH,
+      "Allow only an explicit list of trusted origins and never reflect the request Origin or"
+          + " allow null together with Access-Control-Allow-Credentials: true."),
   DIRECTORY_LISTING(
       "Directory listing",
       548,
