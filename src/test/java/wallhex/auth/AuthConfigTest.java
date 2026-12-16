@@ -85,4 +85,22 @@ class AuthConfigTest {
       assertThat(config.crawlAccount()).isEqualTo(BOB);
     }
   }
+
+  @Nested
+  class OtherAccount {
+
+    @Test
+    void shouldReturnFirstAccountOtherThanCrawlAs() {
+      AuthConfig config = config("http://app.test/login", "bob", List.of(BOB, ALICE));
+
+      assertThat(config.otherAccount()).contains(ALICE);
+    }
+
+    @Test
+    void shouldBeEmptyWithSingleAccount() {
+      AuthConfig config = config("http://app.test/login", "alice", List.of(ALICE));
+
+      assertThat(config.otherAccount()).isEmpty();
+    }
+  }
 }

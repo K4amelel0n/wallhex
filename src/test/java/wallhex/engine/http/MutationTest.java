@@ -3,9 +3,14 @@ package wallhex.engine.http;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.auth.Session;
+import wallhex.auth.SessionCookie;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.model.InsertionPoint;
 import wallhex.engine.model.Location;
@@ -24,7 +29,8 @@ public class MutationTest {
 
     @Test
     void shouldChangeNothing() {
-      assertThat(Mutation.none()).isEqualTo(new Mutation(Map.of(), null, null, null, false));
+      assertThat(Mutation.none())
+          .isEqualTo(new Mutation(Set.of(), Map.of(), null, null, null, false));
     }
   }
 
@@ -41,7 +47,7 @@ public class MutationTest {
 
     @Test
     void shouldRejectPointWithoutValue() {
-      assertThatThrownBy(() -> new Mutation(Map.of(), POINT, null, null, false))
+      assertThatThrownBy(() -> new Mutation(Set.of(), Map.of(), POINT, null, null, false))
           .isInstanceOf(IllegalArgumentException.class);
     }
   }
@@ -52,7 +58,7 @@ public class MutationTest {
     @Test
     void shouldHoldOnlyTheHeader() {
       assertThat(Mutation.addHeader("X-A", "1"))
-          .isEqualTo(new Mutation(Map.of("X-A", "1"), null, null, null, false));
+          .isEqualTo(new Mutation(Set.of(), Map.of("X-A", "1"), null, null, null, false));
     }
   }
 
@@ -62,12 +68,35 @@ public class MutationTest {
     @Test
     void shouldHoldOnlyTheMethod() {
       assertThat(Mutation.method("PUT"))
-          .isEqualTo(new Mutation(Map.of(), null, null, "PUT", false));
+          .isEqualTo(new Mutation(Set.of(), Map.of(), null, null, "PUT", false));
+    }
+  }
+
+  @Nested
+  class WithSession {
+
+    @Test
+    void shouldRemoveSessionHeadersAndAddNewOnes() {
+      Session session =
+          new Session(
+              "{}", List.of(new SessionCookie("sid", "b", "app.test", "/")), Optional.empty());
+
+      Mutation mutation = Mutation.withSession(session);
+
+      assertThat(mutation.removedHeaders()).containsExactlyInAnyOrder("cookie", "authorization");
+      assertThat(mutation.addedHeaders()).isEqualTo(Map.of("cookie", "sid=b"));
     }
   }
 
   @Nested
   class FollowingRedirects {
+
+    @Test
+    void shouldKeepRemovedHeaders() {
+      Mutation mutation = Mutation.withSession(Session.anonymous()).followingRedirects();
+
+      assertThat(mutation.removedHeaders()).containsExactlyInAnyOrder("cookie", "authorization");
+    }
 
     @Test
     void shouldKeepOtherChanges() {

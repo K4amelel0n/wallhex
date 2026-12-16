@@ -244,6 +244,23 @@ public class HttpTest {
     }
 
     @Test
+    void shouldSkipConditionalHeaders() throws Exception {
+      CapturedRequest request =
+          request(
+              "/",
+              "GET",
+              null,
+              Map.of(
+                  "if-none-match", "W/\"1\"",
+                  "if-modified-since", "Tue, 15 Dec 2026 10:00:00 GMT",
+                  "x-kept", "1"));
+
+      Exchange exchange = http.send(request, Mutation.none());
+
+      assertThat(exchange.request().headers()).containsOnlyKeys("x-kept");
+    }
+
+    @Test
     void shouldReturnSentRequestResponseAndTime() throws Exception {
       CapturedRequest request = get("/a?b=1#frag");
       InsertionPoint point = new InsertionPoint(request, Location.QUERY, "b", "1");

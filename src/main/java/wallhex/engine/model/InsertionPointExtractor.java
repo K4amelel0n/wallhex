@@ -17,7 +17,8 @@ public final class InsertionPointExtractor {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
   private static final Set<String> SKIPPED_HEADERS =
-      Set.of("host", "content-length", "connection", "cookie");
+      Set.of(
+          "host", "content-length", "connection", "cookie", "if-none-match", "if-modified-since");
 
   private InsertionPointExtractor() {}
 

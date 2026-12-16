@@ -470,3 +470,27 @@ entries:
     scheme: any
     vulnType: MISSING_SECURITY_HEADERS
     vulnerable: false
+
+  - id: idor-order
+    method: GET
+    path: /api/orders/{id}
+    location: ENDPOINT
+    scheme: any
+    vulnType: IDOR
+    vulnerable: true
+
+  - id: idor-order-safe
+    method: GET
+    path: /api/orders/{id}/safe
+    location: ENDPOINT
+    scheme: any
+    vulnType: IDOR
+    vulnerable: false
+
+  - id: idor-product-public
+    method: GET
+    path: /api/products/{id}
+    location: ENDPOINT
+    scheme: any
+    vulnType: IDOR
+    vulnerable: false

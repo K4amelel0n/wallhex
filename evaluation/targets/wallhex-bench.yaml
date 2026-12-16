@@ -28,4 +28,16 @@ engine:
   # requestsFile left out: it is only for test-only runs (wallhex-bench-test.yaml).
   findingsFile: evaluation/results/wallhex-bench/findings.json
 
-# auth left out: the bench has no login yet (added with the IDOR endpoints, #72).
+auth:
+  loginUrl: http://localhost:5080/login
+  loggedInIndicator: "a[href='/logout']"
+  usernameSelector: "input[name=username]"
+  passwordSelector: "input[name=password]"
+  crawlAs: alice
+  accounts:
+    - id: alice
+      username: alice
+      password: alice-password
+    - id: bob
+      username: bob
+      password: bob-password

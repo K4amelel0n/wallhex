@@ -7,6 +7,8 @@ import { secureHeaders } from './security-headers.ts';
 import index from './routes/index.ts';
 import cookies from './routes/cookies.ts';
 import headers from './routes/headers.ts';
+import idor from './routes/idor.ts';
+import login from './routes/login.ts';
 import sqli from './routes/sqli.ts';
 import xss from './routes/xss.ts';
 
@@ -37,6 +39,8 @@ app.use(sqli);
 app.use(xss);
 app.use(cookies);
 app.use(headers);
+app.use(login);
+app.use(idor);
 
 const tls = { key: fs.readFileSync(TLS_KEY), cert: fs.readFileSync(TLS_CERT) };
 

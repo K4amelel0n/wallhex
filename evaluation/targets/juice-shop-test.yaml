@@ -1,5 +1,5 @@
 # Wallhex config for OWASP Juice Shop: tests only, from the requests of an earlier crawl (make retest TARGET=juice-shop).
-# No browser is started.
+# The browser starts only to log in the second account for the IDOR rule.
 
 target:
   url: http://localhost:3001
@@ -9,3 +9,20 @@ stages: [test]
 engine:
   requestsFile: evaluation/results/juice-shop/wallhex-requests.json
   findingsFile: evaluation/results/juice-shop/findings.json
+
+auth:
+  loginUrl: http://localhost:3001/#/login
+  # Present only for a logged-in user; it sits in the closed side menu, so it is
+  # checked for presence in the DOM, not visibility.
+  loggedInIndicator: "a[aria-label='Logout']"
+  usernameSelector: "#email"
+  passwordSelector: "#password"
+  submitSelector: "#loginButton"
+  crawlAs: alice
+  accounts:
+    - id: alice
+      username: jim@juice-sh.op
+      password: ncc-1701
+    - id: bob
+      username: bender@juice-sh.op
+      password: OhG0dPlease1nsertLiquor!

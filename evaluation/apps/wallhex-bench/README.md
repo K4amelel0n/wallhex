@@ -54,6 +54,8 @@ Cookie findings carry only the host and the cookie name (`location.level` is `co
 
 Security headers entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. `/headers/privacy` lacks only `Referrer-Policy`; `/headers/partners` sets `Referrer-Policy: unsafe-url`, a weak value. `/headers/careers` has no `X-Frame-Options` but has `frame-ancestors` in the CSP, so it is safe; `/headers/store-info` is JSON, which the rule does not check.
 
+IDOR entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. They need a login: `/orders` lists the orders of the logged-in user and calls the API with their ids. `/api/orders/{id}` checks only that someone is logged in; `/api/orders/{id}/safe` also checks the owner; `/api/products/{id}` is public by design and returns the same response without a session. Sessions are kept in memory, so restarting the container logs everyone out.
+
 A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
 
 ## Layout
@@ -61,6 +63,7 @@ A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable:
 - `server.ts`: Express app, session, HTTP and HTTPS listeners
 - `security-headers.ts`: security headers sent on every response by default
 - `db.ts`: PostgreSQL pool (connection from `PG*` environment variables)
+- `session.ts`: logged-in user in the session, new session id at login
 - `html.ts`: `page()` and `escapeHtml()`
 - `db/init.sql`: schema, seed data and the `bench_app` role (SELECT only)
 - `public/`: static files; page scripts go to `public/js/`, because the CSP (`default-src 'self'`) blocks inline scripts
