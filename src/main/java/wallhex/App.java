@@ -36,6 +36,7 @@ import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
 import wallhex.engine.rule.RuleRegistry;
+import wallhex.engine.rules.CorsMisconfiguration;
 import wallhex.engine.rules.Idor;
 import wallhex.engine.rules.MissingSecurityHeaders;
 import wallhex.engine.rules.ReflectedXss;
@@ -60,6 +61,7 @@ public class App {
           new MissingSecurityHeaders(),
           new SqlInjection(),
           new ReflectedXss(),
+          new CorsMisconfiguration(),
           new CookieWithoutSecure(),
           new CookieWithoutHttpOnly(),
           new CookieWithoutSameSite());

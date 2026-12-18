@@ -6,6 +6,7 @@ import session from 'express-session';
 import { secureHeaders } from './security-headers.ts';
 import index from './routes/index.ts';
 import cookies from './routes/cookies.ts';
+import cors from './routes/cors.ts';
 import headers from './routes/headers.ts';
 import idor from './routes/idor.ts';
 import login from './routes/login.ts';
@@ -41,6 +42,7 @@ app.use(cookies);
 app.use(headers);
 app.use(login);
 app.use(idor);
+app.use(cors);
 
 const tls = { key: fs.readFileSync(TLS_KEY), cert: fs.readFileSync(TLS_CERT) };
 

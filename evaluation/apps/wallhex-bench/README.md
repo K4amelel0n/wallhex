@@ -56,6 +56,8 @@ Security headers entries (`location: ENDPOINT`) are matched by `method`, `path` 
 
 IDOR entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. They need a login: `/orders` lists the orders of the logged-in user and calls the API with their ids. `/api/orders/{id}` checks only that someone is logged in; `/api/orders/{id}/safe` also checks the owner; `/api/products/{id}` is public by design and returns the same response without a session. Sessions are kept in memory, so restarting the container logs everyone out.
 
+CORS entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. `/account` (needs a login) calls each API with `fetch`. `/api/account` reflects any `Origin` with `Access-Control-Allow-Credentials: true` (`CORS_MISCONFIGURATION_WITH_CREDENTIALS`); `/api/account/preferences` reflects any `Origin` without credentials and `/api/catalog` sends `Access-Control-Allow-Origin: *` (both `CORS_MISCONFIGURATION`); `/api/account/wishlist` allows `https://shop.example` and `null` with credentials, so it is vulnerable only to the `null` origin. `/api/account/safe` allows only `https://shop.example` and `/api/account/addresses` sends no CORS headers; each safe endpoint has one entry per CORS type, so a finding of either type counts as an FP.
+
 A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
 
 ## Layout
