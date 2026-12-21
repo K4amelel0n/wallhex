@@ -16,7 +16,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.crawler.capture.CapturedRequest;
-import wallhex.engine.finding.Reporter;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
@@ -45,7 +45,7 @@ public class TestEngineTest {
 
   private TestEngine engineWithoutStubbing(Rule... rules) {
     return new TestEngine(
-        new RuleRegistry(List.of(rules), http, new Reporter()), NO_EXCLUSIONS, http);
+        new RuleRegistry(List.of(rules), http, new FindingCollector()), NO_EXCLUSIONS, http);
   }
 
   @Nested

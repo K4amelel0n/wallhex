@@ -30,8 +30,8 @@ import wallhex.crawler.worker.CrawlerWorker;
 import wallhex.engine.TestEngine;
 import wallhex.engine.config.EngineConfig;
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingsFile;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
@@ -196,16 +196,16 @@ public class App {
     log.info("Testing {} of {} requests", testable.size(), requests.size());
 
     List<Rule> rules = rules(wallhexConfig);
-    Reporter reporter = new Reporter();
+    FindingCollector collector = new FindingCollector();
     RequestExclusions exclusions =
         new RequestExclusions(config.excludedPathKeywords(), config.excludedMethods());
     int failedTasks;
     try (Http http = new Http(NO_REQUEST_LIMIT)) {
-      RuleRegistry registry = new RuleRegistry(rules, http, reporter);
+      RuleRegistry registry = new RuleRegistry(rules, http, collector);
       failedTasks = new TestEngine(registry, exclusions, http).run(testable);
     }
 
-    List<Finding> findings = reporter.findings();
+    List<Finding> findings = collector.findings();
     archivePrevious(wallhexConfig.archivePrevious(), config.findingsFile());
     FindingsFile.write(findings, config.findingsFile());
     log.info("Findings: {}, failed tasks: {}", findings.size(), failedTasks);

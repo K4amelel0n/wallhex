@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import wallhex.crawler.capture.CapturedRequest;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
@@ -36,7 +36,7 @@ class CorsMisconfigurationTest {
   private static final Mutation FROM_NULL = Mutation.addHeader("Origin", NULL);
 
   private final Http http = mock(Http.class);
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final CorsMisconfiguration rule = new CorsMisconfiguration();
   private final Sample sample =
       new Sample(
@@ -44,7 +44,7 @@ class CorsMisconfigurationTest {
           exchange("", ""));
 
   CorsMisconfigurationTest() {
-    new RuleRegistry(List.of(rule), http, reporter);
+    new RuleRegistry(List.of(rule), http, collector);
   }
 
   private static Exchange exchange(String allowOrigin, String allowCredentials) {
@@ -92,7 +92,7 @@ class CorsMisconfigurationTest {
 
       rule.untrustedOrigin(sample);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(finding -> assertThat(finding.type()).isEqualTo(expected));
     }
@@ -114,7 +114,7 @@ class CorsMisconfigurationTest {
 
       rule.untrustedOrigin(sample);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
   }
 
@@ -128,7 +128,7 @@ class CorsMisconfigurationTest {
 
       rule.untrustedOrigin(sample);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -148,7 +148,7 @@ class CorsMisconfigurationTest {
 
       rule.untrustedOrigin(sample);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding ->

@@ -22,8 +22,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.auth.Session;
 import wallhex.auth.SessionCookie;
 import wallhex.crawler.capture.CapturedRequest;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
@@ -42,11 +42,11 @@ class IdorTest {
   private static final Mutation AS_ANONYMOUS = Mutation.withSession(Session.anonymous());
 
   private final Http http = mock(Http.class);
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final Idor rule = new Idor(BOB);
 
   IdorTest() {
-    new RuleRegistry(List.of(rule), http, reporter);
+    new RuleRegistry(List.of(rule), http, collector);
   }
 
   private static Exchange exchange(String url, int status, String body) {
@@ -77,7 +77,7 @@ class IdorTest {
 
       rule.sameObjectForOtherAccount(sample);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -95,7 +95,7 @@ class IdorTest {
 
       rule.sameObjectForOtherAccount(sample("GET", URL, 200));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
       verify(http, never()).send(any(), eq(AS_ANONYMOUS));
     }
 
@@ -106,7 +106,7 @@ class IdorTest {
 
       rule.sameObjectForOtherAccount(sample("GET", URL, 200));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
   }
 

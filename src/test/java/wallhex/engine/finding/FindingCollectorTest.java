@@ -15,44 +15,44 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.engine.http.Exchange;
 
-public class ReporterTest {
+public class FindingCollectorTest {
 
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
 
   @Nested
   class Report {
 
     @Test
     void shouldCollapseSameTypeAndLocation() {
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
 
-      assertThat(reporter.findings()).hasSize(1);
+      assertThat(collector.findings()).hasSize(1);
     }
 
     @Test
     void shouldKeepDifferentLocationsApart() {
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "page"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "page"), 0.9));
 
-      assertThat(reporter.findings()).hasSize(2);
+      assertThat(collector.findings()).hasSize(2);
     }
 
     @Test
     void shouldKeepDifferentTypesApart() {
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
-      reporter.report(finding(VulnType.REFLECTED_XSS, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.REFLECTED_XSS, parameter("/search", "q"), 0.9));
 
-      assertThat(reporter.findings()).hasSize(2);
+      assertThat(collector.findings()).hasSize(2);
     }
 
     @Test
     void shouldKeepHigherConfidence() {
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.4));
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.6));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.4));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.6));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .extracting(Finding::confidence)
           .isEqualTo(0.9);
@@ -63,19 +63,19 @@ public class ReporterTest {
       Finding first =
           new Finding(
               VulnType.MISSING_HSTS, host("app.test"), exchange("https://app.test/a"), "", 1.0);
-      reporter.report(first);
-      reporter.report(
+      collector.report(first);
+      collector.report(
           new Finding(
               VulnType.MISSING_HSTS, host("app.test"), exchange("https://app.test/b"), "", 1.0));
 
-      assertThat(reporter.findings()).containsExactly(first);
+      assertThat(collector.findings()).containsExactly(first);
     }
 
     @Test
     void shouldReportMissingHstsOnceForManyRequestsOfOneHost() {
       for (int i = 0; i < 50; i++) {
         Exchange exchange = exchange("https://app.test/page/" + i);
-        reporter.report(
+        collector.report(
             new Finding(
                 VulnType.MISSING_HSTS,
                 host(exchange.request().uri().getHost()),
@@ -84,7 +84,7 @@ public class ReporterTest {
                 1.0));
       }
 
-      assertThat(reporter.findings()).hasSize(1);
+      assertThat(collector.findings()).hasSize(1);
     }
 
     @Test
@@ -101,8 +101,9 @@ public class ReporterTest {
                 try {
                   start.await();
                   for (int i = 0; i < perThread; i++) {
-                    reporter.report(finding(VulnType.REFLECTED_XSS, parameter("/p", "q" + i), 0.5));
-                    reporter.report(finding(VulnType.MISSING_HSTS, host("app.test"), 1.0));
+                    collector.report(
+                        finding(VulnType.REFLECTED_XSS, parameter("/p", "q" + i), 0.5));
+                    collector.report(finding(VulnType.MISSING_HSTS, host("app.test"), 1.0));
                   }
                 } catch (InterruptedException e) {
                   Thread.currentThread().interrupt();
@@ -117,7 +118,7 @@ public class ReporterTest {
         pool.shutdownNow();
       }
 
-      assertThat(reporter.findings()).hasSize(perThread + 1);
+      assertThat(collector.findings()).hasSize(perThread + 1);
     }
   }
 
@@ -126,12 +127,12 @@ public class ReporterTest {
 
     @Test
     void shouldSortBySeverityThenTypeThenLocation() {
-      reporter.report(finding(VulnType.MISSING_HSTS, host("b.test"), 1.0));
-      reporter.report(finding(VulnType.MISSING_HSTS, host("a.test"), 1.0));
-      reporter.report(finding(VulnType.CORS_MISCONFIGURATION, endpoint("GET", "/api"), 1.0));
-      reporter.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 1.0));
+      collector.report(finding(VulnType.MISSING_HSTS, host("b.test"), 1.0));
+      collector.report(finding(VulnType.MISSING_HSTS, host("a.test"), 1.0));
+      collector.report(finding(VulnType.CORS_MISCONFIGURATION, endpoint("GET", "/api"), 1.0));
+      collector.report(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 1.0));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactly(
               parameter("/search", "q"), endpoint("GET", "/api"), host("a.test"), host("b.test"));

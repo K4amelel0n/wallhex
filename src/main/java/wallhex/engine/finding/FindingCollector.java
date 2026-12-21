@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-public final class Reporter {
+public final class FindingCollector {
 
   private static final Comparator<Finding> ORDER =
       Comparator.comparing((Finding f) -> f.type().severity())

@@ -12,8 +12,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
@@ -24,10 +24,10 @@ import wallhex.engine.model.Sample;
 public class RuleRegistryTest {
 
   private final Http http = mock(Http.class);
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
 
   private RuleRegistry registryOf(Rule... rules) {
-    return new RuleRegistry(List.of(rules), http, reporter);
+    return new RuleRegistry(List.of(rules), http, collector);
   }
 
   @Nested
@@ -125,7 +125,7 @@ public class RuleRegistryTest {
 
       rule.run();
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::type)
           .containsExactly(VulnType.REFLECTED_XSS);
     }

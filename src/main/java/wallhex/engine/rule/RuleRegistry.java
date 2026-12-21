@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import wallhex.engine.finding.Reporter;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.http.Http;
 
@@ -18,11 +18,11 @@ public class RuleRegistry {
 
   private final Map<Class<? extends Annotation>, List<Handler>> byPhase = new HashMap<>();
 
-  public RuleRegistry(List<Rule> rules, Http http, Reporter reporter) {
+  public RuleRegistry(List<Rule> rules, Http http, FindingCollector collector) {
     for (Rule rule : rules) {
       shouldHaveVulnAnnotation(rule);
       shouldBePublicClass(rule);
-      rule.bind(http, reporter);
+      rule.bind(http, collector);
 
       List<Method> sortedMethods =
           Arrays.stream(rule.getClass().getDeclaredMethods())
