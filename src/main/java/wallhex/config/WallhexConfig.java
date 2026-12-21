@@ -8,6 +8,7 @@ import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
+import wallhex.report.ReportFormat;
 
 public record WallhexConfig(
     String targetUrl,
@@ -16,6 +17,7 @@ public record WallhexConfig(
     BrowserConfig browser,
     Path requestsFile,
     boolean archivePrevious,
+    Set<ReportFormat> reportFormats,
     EngineConfig engine,
     Optional<AuthConfig> auth) {
 
@@ -25,12 +27,17 @@ public record WallhexConfig(
     Objects.requireNonNull(crawling, "crawling");
     Objects.requireNonNull(browser, "browser");
     Objects.requireNonNull(requestsFile, "requestsFile");
+    Objects.requireNonNull(reportFormats, "reportFormats");
     Objects.requireNonNull(engine, "engine");
     Objects.requireNonNull(auth, "auth");
     if (stages.isEmpty()) {
       throw new IllegalArgumentException("stages must not be empty");
     }
     stages = Set.copyOf(stages);
+    if (reportFormats.isEmpty()) {
+      throw new IllegalArgumentException("output.reports must not be empty");
+    }
+    reportFormats = Set.copyOf(reportFormats);
     boolean crawls = stages.contains(Stage.CRAWL);
     if (!crawls && engine.requestsFile() == null) {
       throw new IllegalArgumentException(
