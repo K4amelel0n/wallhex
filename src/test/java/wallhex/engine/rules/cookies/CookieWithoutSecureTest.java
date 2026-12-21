@@ -7,19 +7,19 @@ import static wallhex.engine.rules.cookies.CookieSamples.withSetCookie;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Http;
 import wallhex.engine.rule.RuleRegistry;
 
 public class CookieWithoutSecureTest {
 
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final CookieWithoutSecure rule = new CookieWithoutSecure();
 
   CookieWithoutSecureTest() {
-    new RuleRegistry(List.of(rule), mock(Http.class), reporter);
+    new RuleRegistry(List.of(rule), mock(Http.class), collector);
   }
 
   @Nested
@@ -29,7 +29,7 @@ public class CookieWithoutSecureTest {
     void shouldReportCookieWithoutSecureOverHttps() {
       rule.check(withSetCookie("https://app.test/", "PHPSESSID=abc; HttpOnly"));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -44,21 +44,21 @@ public class CookieWithoutSecureTest {
     void shouldIgnorePlainHttp() {
       rule.check(withSetCookie("http://app.test/", "PHPSESSID=abc"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldAcceptSecureInAnyCase() {
       rule.check(withSetCookie("https://app.test/", "id=1; SECURE"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldIgnoreExpiredCookie() {
       rule.check(withSetCookie("https://app.test/", "id=; expires=Thu, 01 Jan 1970 00:00:00 GMT"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
   }
 }

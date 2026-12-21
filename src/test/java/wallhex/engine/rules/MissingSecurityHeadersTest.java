@@ -14,8 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
@@ -33,11 +33,11 @@ public class MissingSecurityHeadersTest {
           "x-frame-options", List.of("DENY"),
           "referrer-policy", List.of("no-referrer"));
 
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final MissingSecurityHeaders rule = new MissingSecurityHeaders();
 
   MissingSecurityHeadersTest() {
-    new RuleRegistry(List.of(rule), mock(Http.class), reporter);
+    new RuleRegistry(List.of(rule), mock(Http.class), collector);
   }
 
   private static Sample sample(String url, int status, Map<String, List<String>> headers) {
@@ -64,14 +64,14 @@ public class MissingSecurityHeadersTest {
     void shouldReportNothingWhenAllHeadersPresent() {
       rule.check(sample("http://app.test/", 200, ALL_HEADERS));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldReportMissingCsp() {
       rule.check(sample("http://app.test/", 200, without("content-security-policy")));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -84,7 +84,7 @@ public class MissingSecurityHeadersTest {
     void shouldListAllMissingHeadersInOneFinding() {
       rule.check(sample("http://app.test/", 200, Map.of("content-type", List.of("text/html"))));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .extracting(Finding::evidence)
           .isEqualTo(
@@ -98,7 +98,7 @@ public class MissingSecurityHeadersTest {
 
       rule.check(sample("http://app.test/", 200, headers));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .extracting(Finding::evidence)
           .isEqualTo("Missing: X-Content-Type-Options");
@@ -111,14 +111,14 @@ public class MissingSecurityHeadersTest {
 
       rule.check(sample("http://app.test/", 200, headers));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldReportMissingReferrerPolicy() {
       rule.check(sample("http://app.test/", 200, without("referrer-policy")));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .extracting(Finding::evidence)
           .isEqualTo("Missing: Referrer-Policy");
@@ -140,7 +140,7 @@ public class MissingSecurityHeadersTest {
 
       rule.check(sample("http://app.test/", 200, headers));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .extracting(Finding::evidence)
           .isEqualTo(evidence);
@@ -161,7 +161,7 @@ public class MissingSecurityHeadersTest {
 
       rule.check(sample("http://app.test/", 200, headers));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -170,14 +170,14 @@ public class MissingSecurityHeadersTest {
 
       rule.check(sample("http://app.test/api", 200, headers));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldIgnoreRedirect() {
       rule.check(sample("http://app.test/", 302, Map.of("content-type", List.of("text/html"))));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -187,7 +187,7 @@ public class MissingSecurityHeadersTest {
       rule.check(sample("http://app.test/a", 200, headers));
       rule.check(sample("http://app.test/b", 200, headers));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactlyInAnyOrder(
               new FindingLocation.Endpoint(new EndpointKey("GET", "/a")),
@@ -201,7 +201,7 @@ public class MissingSecurityHeadersTest {
       rule.check(sample("http://app.test/a", 200, headers));
       rule.check(sample("http://app.test/a", 200, headers));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactly(new FindingLocation.Endpoint(new EndpointKey("GET", "/a")));
     }

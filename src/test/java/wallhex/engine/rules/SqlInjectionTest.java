@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import wallhex.crawler.capture.CapturedRequest;
 import wallhex.engine.finding.Finding;
-import wallhex.engine.finding.Reporter;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
@@ -31,11 +31,11 @@ public class SqlInjectionTest {
   private static final String URL = "http://app.test/rest/products/search?q=";
 
   private final Http http = mock(Http.class);
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final SqlInjection rule = new SqlInjection();
 
   SqlInjectionTest() {
-    new RuleRegistry(List.of(rule), http, reporter);
+    new RuleRegistry(List.of(rule), http, collector);
   }
 
   private static Exchange exchange(int status, String body) {
@@ -73,7 +73,7 @@ public class SqlInjectionTest {
 
       rule.errorBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -90,7 +90,7 @@ public class SqlInjectionTest {
 
       rule.errorBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -101,7 +101,7 @@ public class SqlInjectionTest {
 
       rule.errorBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -128,7 +128,7 @@ public class SqlInjectionTest {
       rule.errorBased(sample(point, baseline), point);
 
       verify(http, times(1)).send(any(), any());
-      assertThat(reporter.findings()).hasSize(1);
+      assertThat(collector.findings()).hasSize(1);
     }
   }
 
@@ -143,7 +143,7 @@ public class SqlInjectionTest {
 
       rule.booleanBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -161,7 +161,7 @@ public class SqlInjectionTest {
 
       rule.booleanBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -172,7 +172,7 @@ public class SqlInjectionTest {
 
       rule.booleanBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -184,7 +184,7 @@ public class SqlInjectionTest {
       rule.booleanBased(sample(point, baseline), point);
 
       verify(http, times(2)).send(any(), any());
-      assertThat(reporter.findings()).map(Finding::confidence).hasSize(1);
+      assertThat(collector.findings()).map(Finding::confidence).hasSize(1);
     }
   }
 
@@ -202,7 +202,7 @@ public class SqlInjectionTest {
 
       rule.timeBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -220,7 +220,7 @@ public class SqlInjectionTest {
 
       rule.timeBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -231,7 +231,7 @@ public class SqlInjectionTest {
 
       rule.timeBased(sample(point, baseline), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -246,7 +246,7 @@ public class SqlInjectionTest {
       rule.timeBased(sample(point, baseline), point);
 
       verify(http, times(2)).send(any(), any());
-      assertThat(reporter.findings()).hasSize(1);
+      assertThat(collector.findings()).hasSize(1);
     }
 
     @Test

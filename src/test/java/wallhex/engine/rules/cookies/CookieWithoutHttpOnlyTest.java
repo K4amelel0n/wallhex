@@ -8,19 +8,19 @@ import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Http;
 import wallhex.engine.rule.RuleRegistry;
 
 public class CookieWithoutHttpOnlyTest {
 
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final CookieWithoutHttpOnly rule = new CookieWithoutHttpOnly();
 
   CookieWithoutHttpOnlyTest() {
-    new RuleRegistry(List.of(rule), mock(Http.class), reporter);
+    new RuleRegistry(List.of(rule), mock(Http.class), collector);
   }
 
   @Nested
@@ -30,7 +30,7 @@ public class CookieWithoutHttpOnlyTest {
     void shouldReportCookieWithoutHttpOnly() {
       rule.check(withSetCookie("http://app.test/", "PHPSESSID=abc; path=/"));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -45,14 +45,14 @@ public class CookieWithoutHttpOnlyTest {
     void shouldAcceptHttpOnlyInAnyCase() {
       rule.check(withSetCookie("http://app.test/", "id=1; httponly"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldReportOnlyCookiesWithoutFlag() {
       rule.check(withSetCookie("http://app.test/", "a=1; HttpOnly", "b=2", "c=3"));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactlyInAnyOrder(
               new FindingLocation.Cookie("app.test", "b"),
@@ -63,7 +63,7 @@ public class CookieWithoutHttpOnlyTest {
     void shouldIgnoreExpiredCookie() {
       rule.check(withSetCookie("http://app.test/logout", "PHPSESSID=; Max-Age=0"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -72,7 +72,7 @@ public class CookieWithoutHttpOnlyTest {
       rule.check(withSetCookie("http://app.test/b", "id=2"));
       rule.check(withSetCookie("http://other.test/", "id=3"));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactlyInAnyOrder(
               new FindingLocation.Cookie("app.test", "id"),

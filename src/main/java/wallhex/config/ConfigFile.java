@@ -21,11 +21,13 @@ import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
+import wallhex.report.ReportFormat;
 
 public final class ConfigFile {
 
   public static final Path DEFAULT_REQUESTS_FILE = Path.of("wallhex-requests.json");
   public static final boolean DEFAULT_ARCHIVE_PREVIOUS = true;
+  public static final Set<ReportFormat> DEFAULT_REPORT_FORMATS = Set.of(ReportFormat.JSON);
 
   private static final YAMLMapper MAPPER =
       YAMLMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
@@ -54,7 +56,7 @@ public final class ConfigFile {
       Duration networkWaitCap,
       List<String> overlayDismissSelectors) {}
 
-  record Output(Path requestsFile, Boolean archivePrevious) {}
+  record Output(Path requestsFile, Boolean archivePrevious, List<String> reports) {}
 
   record Engine(
       Path requestsFile,
@@ -142,10 +144,16 @@ public final class ConfigFile {
             requireNonNullElse(
                 browser.overlayDismissSelectors(), defaults.overlayDismissSelectors()));
 
-    Output output = requireNonNullElse(content.output(), new Output(null, null));
+    Output output = requireNonNullElse(content.output(), new Output(null, null, null));
     Path requestsFile = requireNonNullElse(output.requestsFile(), DEFAULT_REQUESTS_FILE);
     boolean archivePrevious =
         requireNonNullElse(output.archivePrevious(), DEFAULT_ARCHIVE_PREVIOUS);
+    Set<ReportFormat> reportFormats =
+        output.reports() == null
+            ? DEFAULT_REPORT_FORMATS
+            : output.reports().stream()
+                .map(ReportFormat::parse)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(ReportFormat.class)));
 
     Engine engine = requireNonNullElse(content.engine(), new Engine(null, null, null, null));
     EngineConfig engineConfig =
@@ -163,6 +171,7 @@ public final class ConfigFile {
         browserConfig,
         requestsFile,
         archivePrevious,
+        reportFormats,
         engineConfig,
         Optional.ofNullable(content.auth()).map(ConfigFile::toAuthConfig));
   }

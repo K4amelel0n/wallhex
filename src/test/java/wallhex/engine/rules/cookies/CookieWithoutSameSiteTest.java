@@ -11,19 +11,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Http;
 import wallhex.engine.rule.RuleRegistry;
 
 public class CookieWithoutSameSiteTest {
 
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final CookieWithoutSameSite rule = new CookieWithoutSameSite();
 
   CookieWithoutSameSiteTest() {
-    new RuleRegistry(List.of(rule), mock(Http.class), reporter);
+    new RuleRegistry(List.of(rule), mock(Http.class), collector);
   }
 
   @Nested
@@ -41,7 +41,7 @@ public class CookieWithoutSameSiteTest {
     void shouldReportUnsafeSameSite(String setCookie, String evidence) {
       rule.check(withSetCookie("http://app.test/", setCookie));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -57,21 +57,21 @@ public class CookieWithoutSameSiteTest {
     void shouldAcceptStrictOrLax(String setCookie) {
       rule.check(withSetCookie("http://app.test/", setCookie));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldIgnoreExpiredCookie() {
       rule.check(withSetCookie("http://app.test/", "id=; Max-Age=0"));
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
     void shouldReportEachCookieSeparately() {
       rule.check(withSetCookie("http://app.test/", "a=1", "b=2; SameSite=Strict", "c=3"));
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .extracting(Finding::location)
           .containsExactlyInAnyOrder(
               new FindingLocation.Cookie("app.test", "a"),

@@ -20,8 +20,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import wallhex.crawler.capture.CapturedRequest;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 import wallhex.engine.http.Http;
@@ -36,11 +36,11 @@ public class ReflectedXssTest {
   private static final String URL = "http://app.test/search?q=Apple";
 
   private final Http http = mock(Http.class);
-  private final Reporter reporter = new Reporter();
+  private final FindingCollector collector = new FindingCollector();
   private final ReflectedXss rule = new ReflectedXss();
 
   ReflectedXssTest() {
-    new RuleRegistry(List.of(rule), http, reporter);
+    new RuleRegistry(List.of(rule), http, collector);
   }
 
   private static String escapeHtml(String value) {
@@ -168,7 +168,7 @@ public class ReflectedXssTest {
 
       rule.reflected(sample(point), point);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding -> {
@@ -188,7 +188,7 @@ public class ReflectedXssTest {
 
       rule.reflected(sample(point), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -198,7 +198,7 @@ public class ReflectedXssTest {
 
       rule.reflected(sample(point), point);
 
-      assertThat(reporter.findings())
+      assertThat(collector.findings())
           .singleElement()
           .satisfies(
               finding ->
@@ -221,7 +221,7 @@ public class ReflectedXssTest {
 
       rule.reflected(sample(point), point);
 
-      assertThat(reporter.findings()).isEmpty();
+      assertThat(collector.findings()).isEmpty();
     }
 
     @Test
@@ -232,7 +232,7 @@ public class ReflectedXssTest {
       rule.reflected(sample(point), point);
 
       verify(http, times(2)).send(any(), any());
-      assertThat(reporter.findings()).hasSize(1);
+      assertThat(collector.findings()).hasSize(1);
     }
   }
 }

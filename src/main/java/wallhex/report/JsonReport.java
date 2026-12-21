@@ -1,25 +1,21 @@
-package wallhex.engine.finding;
+package wallhex.report;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
+import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingLocation;
+import wallhex.engine.finding.Severity;
+import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
 
-public final class FindingsFile {
+public final class JsonReport implements ReportRenderer {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-  private FindingsFile() {}
-
-  public static void write(List<Finding> findings, Path file) throws IOException {
-    Path parent = file.toAbsolutePath().getParent();
-    if (parent != null) {
-      Files.createDirectories(parent);
-    }
-    List<Entry> entries = findings.stream().map(Entry::of).toList();
-    Files.writeString(file, MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(entries));
+  @Override
+  public String render(Report report) {
+    List<Entry> entries = report.findings().stream().map(Entry::of).toList();
+    return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(entries);
   }
 
   record Entry(

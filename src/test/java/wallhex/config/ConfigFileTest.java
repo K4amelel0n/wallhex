@@ -19,6 +19,7 @@ import wallhex.auth.AuthConfig;
 import wallhex.crawler.config.BrowserConfig;
 import wallhex.crawler.config.CrawlingConfig;
 import wallhex.engine.config.EngineConfig;
+import wallhex.report.ReportFormat;
 
 class ConfigFileTest {
 
@@ -93,6 +94,36 @@ class ConfigFileTest {
                   .formatted(archivePrevious));
 
       assertThat(ConfigFile.load(file).archivePrevious()).isEqualTo(archivePrevious);
+    }
+
+    @Test
+    void shouldReadReportFormats() throws IOException {
+      Path file =
+          write(
+              """
+              target:
+                url: http://app.test
+              output:
+                reports: [json, markdown, html]
+              """);
+
+      assertThat(ConfigFile.load(file).reportFormats())
+          .containsExactlyInAnyOrder(ReportFormat.JSON, ReportFormat.MARKDOWN, ReportFormat.HTML);
+    }
+
+    @Test
+    void shouldWriteJsonReportByDefault() throws IOException {
+      Path file = write("target:\n  url: http://app.test\n");
+
+      assertThat(ConfigFile.load(file).reportFormats()).containsExactly(ReportFormat.JSON);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"[pdf]", "[]"})
+    void shouldRejectInvalidReportFormats(String reports) throws IOException {
+      Path file = write("target:\n  url: http://app.test\noutput:\n  reports: " + reports + "\n");
+
+      assertThatThrownBy(() -> ConfigFile.load(file)).isInstanceOf(ConfigException.class);
     }
 
     @Test

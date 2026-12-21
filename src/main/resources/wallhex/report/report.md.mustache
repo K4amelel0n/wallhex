@@ -1,0 +1,71 @@
+# Wallhex report
+
+- **Target:** {{target}}
+- **Generated:** {{generatedAt}}
+- **Findings:** {{total}}
+- **Failed test tasks:** {{failedTasks}}
+
+## Summary
+
+| Severity | Findings |
+|---|---|
+{{#severities}}
+| {{name}} | {{count}} |
+{{/severities}}
+
+{{#categories.size}}
+| OWASP Top 10:2025 | Findings |
+|---|---|
+{{/categories.size}}
+{{#categories}}
+| [{{id}} {{title}}]({{url}}) | {{count}} |
+{{/categories}}
+
+## Findings
+
+{{^findings}}
+No findings.
+{{/findings}}
+{{#findings}}
+### {{number}}. {{title}} ({{severity}})
+
+- **Type:** `{{type}}`
+- **Location:** {{location}}
+- **CWE:** [{{cwe}}]({{cweUrl}})
+- **OWASP:** [{{owasp}}]({{owaspUrl}})
+- **Confidence:** {{confidence}}
+
+**Evidence**
+
+~~~
+{{evidence}}
+~~~
+
+**Remediation:** {{remediation}}
+
+<details>
+<summary>Request and response</summary>
+
+~~~http
+{{method}} {{uri}}
+{{#requestHeaders}}
+{{name}}: {{value}}
+{{/requestHeaders}}
+{{#requestBody}}
+
+{{requestBody}}
+{{/requestBody}}
+~~~
+
+~~~http
+HTTP {{status}} ({{elapsedMs}} ms)
+{{#responseHeaders}}
+{{name}}: {{value}}
+{{/responseHeaders}}
+
+{{responseBody}}
+~~~
+
+</details>
+
+{{/findings}}

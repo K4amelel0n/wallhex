@@ -1,8 +1,8 @@
 package wallhex.engine.rule;
 
 import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.finding.FindingLocation;
-import wallhex.engine.finding.Reporter;
 import wallhex.engine.finding.Vuln;
 import wallhex.engine.finding.VulnType;
 import wallhex.engine.http.Exchange;
@@ -11,11 +11,11 @@ import wallhex.engine.http.Http;
 public abstract class Rule {
 
   private Http http;
-  private Reporter reporter;
+  private FindingCollector collector;
 
-  void bind(Http http, Reporter reporter) {
+  void bind(Http http, FindingCollector collector) {
     this.http = http;
-    this.reporter = reporter;
+    this.collector = collector;
   }
 
   protected Http http() {
@@ -23,7 +23,7 @@ public abstract class Rule {
   }
 
   protected void report(Finding finding) {
-    reporter.report(finding);
+    collector.report(finding);
   }
 
   protected void report(
@@ -37,7 +37,7 @@ public abstract class Rule {
       Exchange exchange,
       String evidence,
       double confidence) {
-    reporter.report(new Finding(type, location, exchange, evidence, confidence));
+    collector.report(new Finding(type, location, exchange, evidence, confidence));
   }
 
   VulnType type() {

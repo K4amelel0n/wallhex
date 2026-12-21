@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallhex report: {{target}}</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --high: #b42318; --medium: #b54708; --low: #175cd3; --info: #475467; --code: #f2f4f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2c3340;
+      --high: #f97066; --medium: #fdb022; --low: #84adff; --info: #98a2b3; --code: #11141a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  h2 { margin: 36px 0 12px; font-size: 19px; }
+  a { color: inherit; }
+  .meta { color: var(--muted); margin: 0; }
+  .meta span + span::before { content: " · "; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+    margin-top: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; border-top: 4px solid var(--sev, var(--line)); }
+  .card .count { font-size: 28px; font-weight: 600; }
+  .card .label { color: var(--muted); font-size: 13px; text-transform: uppercase;
+    letter-spacing: .04em; }
+  .high { --sev: var(--high); } .medium { --sev: var(--medium); }
+  .low { --sev: var(--low); } .info { --sev: var(--info); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line);
+    vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+    font-weight: 600; color: var(--sev); border: 1px solid var(--sev); white-space: nowrap; }
+  .finding { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    border-left: 4px solid var(--sev); margin: 16px 0; padding: 16px 20px; }
+  .finding h3 { margin: 0 0 8px; font-size: 17px; display: flex; gap: 10px;
+    align-items: baseline; flex-wrap: wrap; }
+  .finding dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px;
+    margin: 12px 0; }
+  .finding dt { color: var(--muted); }
+  .finding dd { margin: 0; overflow-wrap: anywhere; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 6px;
+    padding: 10px 12px; overflow: auto; max-height: 420px; margin: 6px 0 12px;
+    font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+    overflow-wrap: anywhere; }
+  details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
+  .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 8px;
+    padding: 24px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wallhex report</h1>
+  <p class="meta">
+    <span>Target: {{target}}</span>
+    <span>Generated {{generatedAt}}</span>
+    <span>Failed test tasks: {{failedTasks}}</span>
+  </p>
+
+  <section class="cards" aria-label="Findings by severity">
+    <div class="card"><div class="count">{{total}}</div><div class="label">Findings</div></div>
+    {{#severities}}
+    <div class="card {{cssClass}}"><div class="count">{{count}}</div><div class="label">{{name}}</div></div>
+    {{/severities}}
+  </section>
+
+  {{#categories.size}}
+  <h2>OWASP Top 10:2025</h2>
+  <table>
+    <thead><tr><th>Category</th><th class="num">Findings</th></tr></thead>
+    <tbody>
+    {{#categories}}
+      <tr><td><a href="{{url}}">{{id}} {{title}}</a></td><td class="num">{{count}}</td></tr>
+    {{/categories}}
+    </tbody>
+  </table>
+  {{/categories.size}}
+
+  <h2>Findings</h2>
+  {{^findings}}
+  <p class="empty">No findings.</p>
+  {{/findings}}
+  {{#findings.size}}
+  <table>
+    <thead><tr><th class="num">#</th><th>Severity</th><th>Finding</th><th>Location</th></tr></thead>
+    <tbody>
+    {{#findings}}
+      <tr class="{{cssClass}}">
+        <td class="num">{{number}}</td>
+        <td><span class="badge">{{severity}}</span></td>
+        <td><a href="#{{anchor}}">{{title}}</a></td>
+        <td>{{location}}</td>
+      </tr>
+    {{/findings}}
+    </tbody>
+  </table>
+  {{/findings.size}}
+
+  {{#findings}}
+  <article class="finding {{cssClass}}" id="{{anchor}}">
+    <h3><span>{{number}}. {{title}}</span><span class="badge">{{severity}}</span></h3>
+    <dl>
+      <dt>Location</dt><dd>{{location}}</dd>
+      <dt>Type</dt><dd><code>{{type}}</code></dd>
+      <dt>CWE</dt><dd><a href="{{cweUrl}}">{{cwe}}</a></dd>
+      <dt>OWASP</dt><dd><a href="{{owaspUrl}}">{{owasp}}</a></dd>
+      <dt>Confidence</dt><dd>{{confidence}}</dd>
+      <dt>Remediation</dt><dd>{{remediation}}</dd>
+    </dl>
+    <div>Evidence</div>
+    <pre>{{evidence}}</pre>
+    <details>
+      <summary>Request and response</summary>
+      <pre>{{method}} {{uri}}
+{{#requestHeaders}}{{name}}: {{value}}
+{{/requestHeaders}}{{#requestBody}}
+{{requestBody}}{{/requestBody}}</pre>
+      <pre>HTTP {{status}} ({{elapsedMs}} ms)
+{{#responseHeaders}}{{name}}: {{value}}
+{{/responseHeaders}}
+{{responseBody}}</pre>
+    </details>
+  </article>
+  {{/findings}}
+</main>
+</body>
+</html>

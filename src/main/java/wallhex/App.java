@@ -2,6 +2,7 @@ package wallhex;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +31,7 @@ import wallhex.crawler.worker.CrawlerWorker;
 import wallhex.engine.TestEngine;
 import wallhex.engine.config.EngineConfig;
 import wallhex.engine.finding.Finding;
-import wallhex.engine.finding.FindingsFile;
-import wallhex.engine.finding.Reporter;
+import wallhex.engine.finding.FindingCollector;
 import wallhex.engine.http.Http;
 import wallhex.engine.model.RequestExclusions;
 import wallhex.engine.rule.Rule;
@@ -44,6 +44,8 @@ import wallhex.engine.rules.SqlInjection;
 import wallhex.engine.rules.cookies.CookieWithoutHttpOnly;
 import wallhex.engine.rules.cookies.CookieWithoutSameSite;
 import wallhex.engine.rules.cookies.CookieWithoutSecure;
+import wallhex.report.Report;
+import wallhex.report.ReportFiles;
 import wallhex.surface.CrawlStatsFile;
 import wallhex.surface.FilteredRequests;
 import wallhex.surface.OutputArchive;
@@ -196,20 +198,27 @@ public class App {
     log.info("Testing {} of {} requests", testable.size(), requests.size());
 
     List<Rule> rules = rules(wallhexConfig);
-    Reporter reporter = new Reporter();
+    FindingCollector collector = new FindingCollector();
     RequestExclusions exclusions =
         new RequestExclusions(config.excludedPathKeywords(), config.excludedMethods());
     int failedTasks;
     try (Http http = new Http(NO_REQUEST_LIMIT)) {
-      RuleRegistry registry = new RuleRegistry(rules, http, reporter);
+      RuleRegistry registry = new RuleRegistry(rules, http, collector);
       failedTasks = new TestEngine(registry, exclusions, http).run(testable);
     }
 
-    List<Finding> findings = reporter.findings();
-    archivePrevious(wallhexConfig.archivePrevious(), config.findingsFile());
-    FindingsFile.write(findings, config.findingsFile());
+    List<Finding> findings = collector.findings();
     log.info("Findings: {}, failed tasks: {}", findings.size(), failedTasks);
-    log.info("Findings saved to {}", config.findingsFile());
+    writeReports(
+        wallhexConfig, new Report(wallhexConfig.targetUrl(), Instant.now(), findings, failedTasks));
+  }
+
+  private static void writeReports(WallhexConfig config, Report report) throws IOException {
+    ReportFiles reports = new ReportFiles(config.engine().findingsFile(), config.reportFormats());
+    archivePrevious(config.archivePrevious(), reports.files().toArray(Path[]::new));
+    for (Path file : reports.write(report)) {
+      log.info("Report saved to {}", file);
+    }
   }
 
   private static void archivePrevious(boolean enabled, Path... files) throws IOException {

@@ -1,41 +1,32 @@
-package wallhex.engine.finding;
+package wallhex.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static wallhex.engine.finding.FindingFixtures.cookie;
-import static wallhex.engine.finding.FindingFixtures.exchange;
+import static wallhex.engine.finding.FindingFixtures.finding;
 import static wallhex.engine.finding.FindingFixtures.host;
 import static wallhex.engine.finding.FindingFixtures.parameter;
+import static wallhex.report.ReportFixtures.report;
+import static wallhex.report.ReportFixtures.sqlInjection;
 
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import wallhex.engine.finding.Finding;
+import wallhex.engine.finding.VulnType;
 
-public class FindingsFileTest {
+class JsonReportTest {
 
-  @TempDir Path dir;
+  private static JsonNode render(Finding... findings) {
+    return JsonMapper.builder().build().readTree(new JsonReport().render(report(findings)));
+  }
 
   @Nested
-  class Write {
+  class Render {
 
     @Test
-    void shouldWriteRequiredFieldsForEachFinding() throws IOException {
-      Path file = dir.resolve("out/findings.json");
-      FindingsFile.write(
-          List.of(
-              new Finding(
-                  VulnType.SQL_INJECTION,
-                  parameter("/search", "q"),
-                  exchange("https://app.test/search?q=%27"),
-                  "SQL syntax error",
-                  0.9)),
-          file);
-
-      JsonNode entry = JsonMapper.builder().build().readTree(file.toFile()).get(0);
+    void shouldWriteRequiredFieldsForEachFinding() {
+      JsonNode entry = render(sqlInjection()).get(0);
 
       assertThat(entry.get("type").asString()).isEqualTo("SQL_INJECTION");
       assertThat(entry.get("cwe").asString()).isEqualTo("CWE-89");
@@ -51,14 +42,16 @@ public class FindingsFileTest {
     }
 
     @Test
-    void shouldWriteInsertionPointLocation() throws IOException {
-      Path file = dir.resolve("findings.json");
-      FindingsFile.write(
-          List.of(FindingFixtures.finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9)),
-          file);
+    void shouldWriteTopLevelArray() {
+      assertThat(render().isArray()).isTrue();
+    }
 
+    @Test
+    void shouldWriteInsertionPointLocation() {
       JsonNode location =
-          JsonMapper.builder().build().readTree(file.toFile()).get(0).get("location");
+          render(finding(VulnType.SQL_INJECTION, parameter("/search", "q"), 0.9))
+              .get(0)
+              .get("location");
 
       assertThat(location.get("level").asString()).isEqualTo("insertion-point");
       assertThat(location.get("method").asString()).isEqualTo("GET");
@@ -68,29 +61,20 @@ public class FindingsFileTest {
     }
 
     @Test
-    void shouldWriteHostLocation() throws IOException {
-      Path file = dir.resolve("findings.json");
-      FindingsFile.write(
-          List.of(FindingFixtures.finding(VulnType.MISSING_HSTS, host("app.test"), 1.0)), file);
-
+    void shouldWriteHostLocation() {
       JsonNode location =
-          JsonMapper.builder().build().readTree(file.toFile()).get(0).get("location");
+          render(finding(VulnType.MISSING_HSTS, host("app.test"), 1.0)).get(0).get("location");
 
       assertThat(location.get("level").asString()).isEqualTo("host");
       assertThat(location.get("host").asString()).isEqualTo("app.test");
     }
 
     @Test
-    void shouldWriteCookieLocation() throws IOException {
-      Path file = dir.resolve("findings.json");
-      FindingsFile.write(
-          List.of(
-              FindingFixtures.finding(
-                  VulnType.COOKIE_WITHOUT_HTTPONLY, cookie("app.test", "PHPSESSID"), 1.0)),
-          file);
-
+    void shouldWriteCookieLocation() {
       JsonNode location =
-          JsonMapper.builder().build().readTree(file.toFile()).get(0).get("location");
+          render(finding(VulnType.COOKIE_WITHOUT_HTTPONLY, cookie("app.test", "PHPSESSID"), 1.0))
+              .get(0)
+              .get("location");
 
       assertThat(location.get("level").asString()).isEqualTo("cookie");
       assertThat(location.get("host").asString()).isEqualTo("app.test");
