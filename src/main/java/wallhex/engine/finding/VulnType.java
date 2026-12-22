@@ -63,7 +63,7 @@ public enum VulnType {
   COOKIE_WITHOUT_SAMESITE(
       "Cookie without SameSite attribute",
       1275,
-      OwaspCategory.A02,
+      OwaspCategory.A01,
       Severity.LOW,
       "Set SameSite=Lax or SameSite=Strict on session and other sensitive cookies."),
   MISSING_HSTS(
