@@ -23,6 +23,8 @@ endif
 EVAL_DIR := evaluation
 RESULTS_DIR := $(EVAL_DIR)/results/$(TARGET)
 ZAP_DIR := $(EVAL_DIR)/zap/$(TARGET)
+ZAP_SPIDER_PLAN := $(if $(wildcard $(EVAL_DIR)/zap/client-spider-$(TARGET).yaml),client-spider-$(TARGET).yaml,client-spider.yaml)
+ZAP_SCAN_PLAN := $(if $(wildcard $(EVAL_DIR)/zap/har-scan-$(TARGET).yaml),har-scan-$(TARGET).yaml,har-scan.yaml)
 WALLHEX_CONFIG := $(EVAL_DIR)/targets/$(TARGET).yaml
 CRAWL_CONFIG := $(EVAL_DIR)/targets/$(TARGET)-crawl.yaml
 TEST_CONFIG := $(EVAL_DIR)/targets/$(TARGET)-test.yaml
@@ -36,6 +38,7 @@ SCORE := $(RESULTS_DIR)/score.txt
 TARGET_SCHEME := $(firstword $(subst :, ,$(TARGET_URL)))
 
 EVAL_COMPOSE := TARGET=$(TARGET) ZAP_TARGET_URL=$(ZAP_TARGET_URL) \
+	ZAP_SPIDER_PLAN=$(ZAP_SPIDER_PLAN) ZAP_SCAN_PLAN=$(ZAP_SCAN_PLAN) \
 	JUICE_SHOP_PORT=$(JUICE_SHOP_PORT) DVWA_PORT=$(DVWA_PORT) BENCH_HTTP_PORT=$(BENCH_HTTP_PORT) \
 	docker compose -f $(EVAL_DIR)/docker-compose.yml --profile '*'
 
