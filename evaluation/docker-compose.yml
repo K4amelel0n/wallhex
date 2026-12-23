@@ -64,7 +64,7 @@ services:
       TARGET_URL: ${ZAP_TARGET_URL:-http://juice-shop:3000}
     volumes:
       - ./zap:/zap/wrk:rw
-    command: zap.sh -cmd -autorun /zap/wrk/client-spider.yaml
+    command: zap.sh -cmd -autorun /zap/wrk/${ZAP_SPIDER_PLAN:-client-spider.yaml}
 
   zap-har-scan:
     image: ghcr.io/zaproxy/zaproxy:stable
@@ -75,4 +75,4 @@ services:
     volumes:
       - ./zap:/zap/wrk:rw
       - ./results:/zap/results:rw
-    command: zap.sh -cmd -autorun /zap/wrk/har-scan.yaml
+    command: zap.sh -cmd -autorun /zap/wrk/${ZAP_SCAN_PLAN:-har-scan.yaml}

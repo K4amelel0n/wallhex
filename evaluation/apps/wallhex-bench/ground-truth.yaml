@@ -558,3 +558,48 @@ entries:
     scheme: any
     vulnType: CORS_MISCONFIGURATION_WITH_CREDENTIALS
     vulnerable: false
+
+  - id: redirect-back
+    method: GET
+    path: /redirect/back
+    param: to
+    location: QUERY
+    scheme: any
+    vulnType: OPEN_REDIRECT
+    vulnerable: true
+
+  - id: redirect-path
+    method: GET
+    path: /redirect/path
+    param: to
+    location: QUERY
+    scheme: any
+    vulnType: OPEN_REDIRECT
+    vulnerable: true
+
+  - id: redirect-path-safe
+    method: GET
+    path: /redirect/path/safe
+    param: to
+    location: QUERY
+    scheme: any
+    vulnType: OPEN_REDIRECT
+    vulnerable: false
+
+  - id: redirect-partner
+    method: GET
+    path: /redirect/partner
+    param: to
+    location: QUERY
+    scheme: any
+    vulnType: OPEN_REDIRECT
+    vulnerable: true
+
+  - id: redirect-partner-safe
+    method: GET
+    path: /redirect/partner/safe
+    param: to
+    location: QUERY
+    scheme: any
+    vulnType: OPEN_REDIRECT
+    vulnerable: false

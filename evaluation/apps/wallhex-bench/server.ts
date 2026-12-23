@@ -10,6 +10,7 @@ import cors from './routes/cors.ts';
 import headers from './routes/headers.ts';
 import idor from './routes/idor.ts';
 import login from './routes/login.ts';
+import redirect from './routes/redirect.ts';
 import sqli from './routes/sqli.ts';
 import xss from './routes/xss.ts';
 
@@ -43,6 +44,7 @@ app.use(headers);
 app.use(login);
 app.use(idor);
 app.use(cors);
+app.use(redirect);
 
 const tls = { key: fs.readFileSync(TLS_KEY), cert: fs.readFileSync(TLS_CERT) };
 

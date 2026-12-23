@@ -1,0 +1,58 @@
+env:
+  contexts:
+    - name: target
+      urls:
+        - ${TARGET_URL}
+      includePaths:
+        - "${TARGET_URL}.*"
+      excludePaths:
+        - ".*logout\\.php.*"
+        - ".*setup\\.php.*"
+        - ".*security\\.php.*"
+        - ".*/vulnerabilities/csrf/.*"
+      authentication:
+        method: browser
+        parameters:
+          loginPageUrl: ${TARGET_URL}/login.php
+          loginPageWait: 5
+          browserId: firefox-headless
+        verification:
+          method: poll
+          loggedInRegex: "\\Qlogout.php\\E"
+          loggedOutRegex: "\\QLogin :: Damn Vulnerable\\E"
+          pollFrequency: 60
+          pollUnits: requests
+          pollUrl: http://dvwa/index.php
+      sessionManagement:
+        method: autodetect
+      users:
+        - name: admin
+          credentials:
+            username: admin
+            password: password
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: import
+    parameters:
+      type: har
+      fileName: /zap/wrk/${TARGET}/client-spider.har
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: activeScan
+    parameters:
+      context: target
+      user: admin
+      maxScanDurationInMins: 30
+      threadPerHost: 4
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/results/${TARGET}
+      reportFile: zap-findings
+      reportTitle: ZAP scan of ${TARGET} from client-spider.har

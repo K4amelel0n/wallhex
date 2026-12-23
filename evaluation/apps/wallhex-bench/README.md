@@ -58,6 +58,8 @@ IDOR entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnTyp
 
 CORS entries (`location: ENDPOINT`) are matched by `method`, `path` and `vulnType`. `/account` (needs a login) calls each API with `fetch`. `/api/account` reflects any `Origin` with `Access-Control-Allow-Credentials: true` (`CORS_MISCONFIGURATION_WITH_CREDENTIALS`); `/api/account/preferences` reflects any `Origin` without credentials and `/api/catalog` sends `Access-Control-Allow-Origin: *` (both `CORS_MISCONFIGURATION`); `/api/account/wishlist` allows `https://shop.example` and `null` with credentials, so it is vulnerable only to the `null` origin. `/api/account/safe` allows only `https://shop.example` and `/api/account/addresses` sends no CORS headers; each safe endpoint has one entry per CORS type, so a finding of either type counts as an FP.
 
+Open redirect entries (`location: QUERY`, param `to`) are linked from `/redirect`. `/redirect/back` redirects to any `to`; `/redirect/path` accepts any value that starts with `/`, so `//evil.example` gets through; `/redirect/partner` accepts any value that contains `https://partner.shop.example`, so `https://evil.example/?https://partner.shop.example/offers` gets through. `/redirect/path/safe` accepts only same-site paths (starts with `/`, not `//`, no `\`) and `/redirect/partner/safe` only the exact partner URL; a rejected target gets `400`.
+
 A finding matched to an entry with `vulnerable: true` is a TP, with `vulnerable: false` an FP. A vulnerable entry without a finding is an FN. A finding that matches no entry is an FP and is listed separately as "not in manifest".
 
 ## Layout
